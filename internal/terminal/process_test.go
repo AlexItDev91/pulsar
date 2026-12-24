@@ -204,3 +204,47 @@ func TestCollectorOnlyInProcessRows(t *testing.T) {
 		t.Fatal("missing or duplicate collector row")
 	}
 }
+
+func TestLiveListKeepsNameAndPIDOrder(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	s.SetSize(120, 24)
+	var d Dashboard
+	for seq := uint64(1); seq <= 2; seq++ {
+		f := DemoFrame(0, seq)
+		f.Live = []p.Process{
+			{Name: "worker", PID: 4213, CPU: p.Value(90), RSS: 3 * mib},
+			{Name: "Zoo", PID: 4214, CPU: p.Value(20), RSS: 4 * mib},
+			{Name: "agent", PID: 4211, CPU: p.Value(10), RSS: 2 * mib},
+			{Name: "worker", PID: 4212, CPU: p.Value(5), RSS: mib},
+		}
+		if seq == 2 {
+			f.Live[0].CPU, f.Live[3].CPU = f.Live[3].CPU, f.Live[0].CPU
+			f.Live[0].RSS, f.Live[3].RSS = f.Live[3].RSS, f.Live[0].RSS
+		}
+		d.Accept(f)
+		if seq == 1 {
+			d.Key(tcell.NewEventKey(tcell.KeyRune, 'P', 0))
+		}
+		d.Draw(s, f.At)
+		cells, _, _ := s.GetContents()
+		var out strings.Builder
+		for _, cell := range cells {
+			out.WriteString(string(cell.Runes))
+		}
+		last := -1
+		for _, pid := range []string{"4211", "4212", "4213", "4214"} {
+			pos := strings.Index(out.String(), pid)
+			if pos <= last {
+				t.Errorf("frame %d: unexpected position of PID %s", seq, pid)
+			}
+			last = pos
+		}
+		if f.Live[0].PID != 4213 {
+			t.Fatal("drawing changed the source snapshot")
+		}
+	}
+}

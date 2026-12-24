@@ -64,7 +64,7 @@ func TestDashboard(t *testing.T) {
 	}
 	d.Accept(DemoFrame(0, 3))
 	typeKey('m')
-	expect(80, 24, "Sort (RAM)")
+	expect(80, 24, "Sorted by Name, PID")
 	typeKey('k')
 	expect(60, 16, "Host CPU")
 	expect(60, 16, "Top Process")
