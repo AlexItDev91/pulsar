@@ -216,7 +216,9 @@ func (s sshFiles) setup(original []byte, unit string, mode os.FileMode) error {
 		e = command("useradd", "--system", "--gid", viewer, "--no-create-home", "--home-dir", config, "--shell", "/usr/sbin/nologin", "--password", "*", viewer)
 	}
 	if e == nil {
-		return nil
+		// Match Group can change the effective policy once the account exists.
+		// Keep nologin and the managed configuration for a safe retry on failure.
+		return verifyPolicy(s.path, policy)
 	}
 	if !unchangedSSHFile(s.path, proposed, candidate) {
 		return errors.Join(e, errors.New("SSH configuration changed before rollback, original backup retained"))
