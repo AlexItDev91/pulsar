@@ -73,3 +73,42 @@ func TestDockerSnapshots(t *testing.T) {
 		t.Fatal("stale inventory")
 	}
 }
+
+func TestDockerCPUZeroAndMissingSamples(t *testing.T) {
+	samples := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/version":
+			fmt.Fprint(w, `{"ApiVersion":"1.45"}`)
+		case "/v1.45/containers/json":
+			fmt.Fprint(w, `[{"Id":"idle","State":"running"}]`)
+		case "/v1.45/containers/idle/stats":
+			fmt.Fprintf(w, `{"cpu_stats":{"cpu_usage":{"total_usage":%s}}}`, <-samples)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	d := &Docker{client: server.Client(), base: server.URL}
+	for i, s := range []struct {
+		counter  string
+		state    p.State
+		positive bool
+	}{
+		{"0", p.Unknown, false},
+		{"0", p.OK, false},
+		{"100", p.OK, true},
+		{"null", p.Unknown, false},
+		{"200", p.Unknown, false},
+		{"0", p.Unknown, false},
+		{"0", p.OK, false},
+	} {
+		samples <- s.counter
+		f := p.New("node", "boot", uint64(i+1))
+		d.Sample(context.Background(), &f)
+		got := f.Items[0].Metrics.CPU
+		if got.State != s.state || (got.N > 0) != s.positive {
+			t.Errorf("sample %d (%s): got %+v, want state %q, positive=%v", i, s.counter, got, s.state, s.positive)
+		}
+	}
+}
