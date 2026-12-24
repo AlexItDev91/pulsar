@@ -2,7 +2,6 @@ package terminal
 
 import (
 	"fmt"
-	"sort"
 
 	p "github.com/AlexItDev91/pulsar/internal/protocol"
 	"github.com/gdamore/tcell/v2"
@@ -89,18 +88,6 @@ func (l *liveList) draw(c canvas, y int, s p.ProcessSample) {
 
 func sortedProcesses(source []p.Process, byMemory bool) []p.Process {
 	rows := append([]p.Process(nil), source...)
-	sort.Slice(rows, func(i, j int) bool {
-		a, b := rows[i], rows[j]
-		if byMemory && a.RSS != b.RSS {
-			return a.RSS > b.RSS
-		}
-		if a.CPU.N != b.CPU.N {
-			return a.CPU.N > b.CPU.N
-		}
-		if a.RSS != b.RSS {
-			return a.RSS > b.RSS
-		}
-		return a.PID < b.PID
-	})
+	p.SortLiveProcesses(rows, byMemory)
 	return rows
 }

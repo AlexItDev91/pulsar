@@ -6,13 +6,11 @@ import (
 	p "github.com/AlexItDev91/pulsar/internal/protocol"
 )
 
-const overviewLimit = 10
-
 // Share the available rows between the two rankings. On a short terminal
 // T walks the CPU pages first, followed by the RAM pages.
 func (c canvas) rankings(x, y, height int, d *Dashboard) int {
 	live := d.frame.Live
-	n := min(overviewLimit, len(live))
+	n := min(p.OverviewLimit, len(live))
 	if height < 2 || n == 0 {
 		return 0
 	}

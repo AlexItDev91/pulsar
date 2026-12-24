@@ -234,7 +234,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	right := w - margin
 	if w >= 104 && !active.picking && !d.menu && !d.processes.open && d.detail == "" && len(d.frame.Live) > 0 {
 		side = w - 47
-		start := max(0, min(y+2, h-2-2*(1+min(len(d.frame.Live), overviewLimit))))
+		start := max(0, min(y+2, h-2-2*(1+min(len(d.frame.Live), p.OverviewLimit))))
 		c.rankings(side+1, start, h-2-start, d)
 		if start <= y {
 			right = side - margin
@@ -272,6 +272,9 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		return
 	}
 	c.ruleWidth(y, side)
+	if d.detail == "" && !d.processes.open && d.frame.Processes != nil && d.frame.Processes.Partial {
+		c.put(2, y, amber, " PARTIAL ")
+	}
 	y++
 	if d.frame.Seq == 0 {
 		c.put(2, y, muted, "Waiting for first snapshot...")

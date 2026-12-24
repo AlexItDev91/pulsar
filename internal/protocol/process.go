@@ -2,12 +2,14 @@ package protocol
 
 import (
 	"math"
+	"sort"
 	"time"
 )
 
 const (
 	TopProcesses     = 5
 	MaxLiveProcesses = 2048
+	OverviewLimit    = 10
 	ProcessWindow    = 5 * time.Minute
 	MaxSamples       = int(ProcessWindow / time.Second)
 )
@@ -98,4 +100,21 @@ func (f Frame) validProcesses() bool {
 		last = s.At
 	}
 	return true
+}
+
+// SortLiveProcesses keeps collector truncation and dashboard tie breaks consistent.
+func SortLiveProcesses(rows []Process, byMemory bool) {
+	sort.Slice(rows, func(i, j int) bool {
+		a, b := rows[i], rows[j]
+		if byMemory && a.RSS != b.RSS {
+			return a.RSS > b.RSS
+		}
+		if a.CPU.N != b.CPU.N {
+			return a.CPU.N > b.CPU.N
+		}
+		if a.RSS != b.RSS {
+			return a.RSS > b.RSS
+		}
+		return a.PID < b.PID
+	})
 }

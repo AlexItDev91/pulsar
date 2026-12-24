@@ -1,7 +1,6 @@
 package observe
 
 import (
-	"sort"
 	"strconv"
 	"strings"
 
@@ -102,8 +101,11 @@ func (t *Processes) rank(list []processStat, total, uptime uint64) (p.ProcessSam
 	}
 	t.last, t.total, t.uptime = next, total, uptime
 	if len(live) > p.MaxLiveProcesses {
-		sort.Slice(live, func(i, j int) bool { return byCPU(live[i], live[j]) })
+		// Reserve the memory leaders, then fill every remaining slot by CPU.
+		p.SortLiveProcesses(live, true)
+		p.SortLiveProcesses(live[p.OverviewLimit:], false)
 		live = live[:p.MaxLiveProcesses]
+		p.SortLiveProcesses(live, false)
 		s.Partial = true
 	}
 	return s, live
