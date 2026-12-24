@@ -189,7 +189,7 @@ func install(node string, docker bool) error {
 		}
 		for _, user := range []string{"pulsar-view", "pulsar-agent"} {
 			if account(user) || exec.Command("getent", "group", user).Run() == nil {
-				return errors.New("Pulsar user or group already exists")
+				return errors.New("a Pulsar user or group already exists")
 			}
 		}
 		if exec.Command("systemctl", "cat", service).Run() == nil {

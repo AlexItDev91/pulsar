@@ -17,7 +17,7 @@ type measuredScreen struct {
 func (s *measuredScreen) Size() (int, int)               { return s.w, s.h }
 func (s *measuredScreen) Fill(r rune, style tcell.Style) { s.cells.Fill(r, style) }
 func (s *measuredScreen) SetContent(x, y int, r rune, comb []rune, style tcell.Style) {
-	s.cells.SetContent(x, y, r, comb, style)
+	s.cells.Put(x, y, string(append([]rune{r}, comb...)), style)
 }
 func (s *measuredScreen) Show() {
 	s.dirty = 0

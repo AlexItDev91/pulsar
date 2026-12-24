@@ -33,7 +33,7 @@ func TestGraphFiniteMax(t *testing.T) {
 	c := canvas{Screen: s, w: 4, h: 1, ascii: true}
 	c.rateGraph(0, 0, cyan, []p.Metric{p.Value(0), p.Value(math.MaxFloat64 / 2), p.Value(math.MaxFloat64)})
 	for x, want := range ".+@" {
-		if got, _, _, _ := s.GetContent(x, 0); got != want {
+		if got, _, _ := s.Get(x, 0); got != string(want) {
 			t.Fatalf("column %d: got %q, want %q", x, got, want)
 		}
 	}
@@ -60,7 +60,7 @@ func TestUtilizationHistoryUsesFixedPercentages(t *testing.T) {
 	check := func(x, y int, want string) {
 		t.Helper()
 		for i, r := range []rune(want) {
-			if got, _, _, _ := s.GetContent(x+i, y); got != r {
+			if got, _, _ := s.Get(x+i, y); got != string(r) {
 				t.Errorf("cell (%d,%d) = %q, want %q", x+i, y, got, r)
 			}
 		}
@@ -113,14 +113,14 @@ func TestContainerAndProjectCoreScale(t *testing.T) {
 		d.all = all
 		d.Draw(s, f.At)
 		for pos, want := range map[[2]int]rune{{56, 7}: '▂', {56, 8}: '▄', {56, 14}: '▄', {57, 14}: '↑'} {
-			if got, _, _, _ := s.GetContent(pos[0], pos[1]); got != want {
+			if got, _, _ := s.Get(pos[0], pos[1]); got != string(want) {
 				t.Errorf("all=%t %v = %q want %q", all, pos, got, want)
 			}
 		}
 	}
 	d.detail = f.Items[0].ID
 	d.Draw(s, f.At)
-	if got, _, _, _ := s.GetContent(88, 8); got != '▄' {
+	if got, _, _ := s.Get(88, 8); got != "▄" {
 		t.Errorf("container detail %q", got)
 	}
 }

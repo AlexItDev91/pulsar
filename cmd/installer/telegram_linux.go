@@ -92,7 +92,7 @@ func configureTelegram() error {
 	v, err := exec.Command("systemctl", "--version").Output()
 	var major int
 	if _, e := fmt.Sscanf(string(v), "systemd %d", &major); err != nil || e != nil || major < 247 {
-		return errors.New("Telegram requires systemd 247 or newer")
+		return errors.New("configuring Telegram requires systemd 247 or newer")
 	}
 	host, err := os.Hostname()
 	if err != nil {

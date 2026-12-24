@@ -184,7 +184,7 @@ func (q prompt) enroll(ctx context.Context, store access.Store) error {
 	return nil
 }
 
-var switchServer = errors.New("select another server")
+var errSwitchServer = errors.New("select another server")
 
 func remote(args []string, d terminal.Dashboard, once bool) error {
 	store, e := access.DefaultStore()
@@ -251,7 +251,7 @@ func remote(args []string, d terminal.Dashboard, once bool) error {
 		}
 		e = display(&view, session)
 		session.Close()
-		if e != switchServer {
+		if e != errSwitchServer {
 			return e
 		}
 		id = view.SwitchTo

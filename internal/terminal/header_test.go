@@ -24,14 +24,14 @@ func TestProfileHeaderResizesWithTerminal(t *testing.T) {
 		for y := 0; y <= len(logo)+1; y++ {
 			var line strings.Builder
 			for x := 0; x < width; x++ {
-				r, _, style, _ := s.GetContent(x, y)
-				if !d.ASCII && y == len(logo)+1 && r != ' ' {
+				cell, style, _ := s.Get(x, y)
+				if !d.ASCII && y == len(logo)+1 && cell != " " {
 					fg, _, _ := style.Decompose()
 					if fg != tcell.NewHexColor(amber) {
 						t.Fatalf("expected gold at column %d, got %v", x, fg)
 					}
 				}
-				line.WriteRune(r)
+				line.WriteString(cell)
 			}
 			if !d.ASCII && y < len(logo) && !strings.HasPrefix(line.String(), "  "+logo[y]) {
 				t.Errorf("logo overwritten on row %d", y)

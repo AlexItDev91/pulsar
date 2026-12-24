@@ -136,7 +136,7 @@ func display(d *terminal.Dashboard, r source) error {
 					return nil
 				}
 				if d.SwitchTo != "" {
-					return switchServer
+					return errSwitchServer
 				}
 			}
 		}
