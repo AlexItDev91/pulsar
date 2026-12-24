@@ -38,3 +38,90 @@ func TestGraphFiniteMax(t *testing.T) {
 		}
 	}
 }
+
+func TestUtilizationHistoryUsesFixedPercentages(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	s.SetSize(120, 24)
+	var d Dashboard
+	f := DemoFrame(0, 1)
+	f.Docker = p.Disabled
+	f.Items = nil
+	f.Host.CPU = p.Value(25)
+	f.Host.Memory = p.Value(52)
+	f.Host.Capacity = p.Value(100)
+	f.Host.Disk = p.Value(750)
+	f.Host.DiskTotal = p.Value(1000)
+	f.Host.Read = p.Value(50)
+	d.Accept(f)
+	check := func(x, y int, want string) {
+		t.Helper()
+		for i, r := range []rune(want) {
+			if got, _, _, _ := s.GetContent(x+i, y); got != r {
+				t.Errorf("cell (%d,%d) = %q, want %q", x+i, y, got, r)
+			}
+		}
+	}
+	d.Draw(s, f.At)
+	check(10, 14, "▂")
+	check(10, 15, "▄")
+	f.Seq++
+	f.Host.Capacity = p.Value(200)
+	f.Host.Read = p.Value(100)
+	d.Accept(f)
+	f.Seq++
+	f.Host.Capacity = p.Value(0)
+	f.Host.CPU = p.Value(100)
+	d.Accept(f)
+	f.Seq += 2
+	f.Host.Capacity = p.Metric{}
+	f.Host.CPU = p.Value(0)
+	d.Accept(f)
+	d.Draw(s, f.At)
+	check(10, 14, "▂▂█ ·")
+	check(10, 15, "▄▂   ")
+	check(10, 16, "▆▆▆ ▆")
+	check(10, 17, "▅██ █")
+	d.detail = "@host"
+	d.Draw(s, f.At)
+	check(88, 8, "▂▂█ ·")
+	check(88, 9, "▄▂   ")
+	check(88, 11, "▆▆▆ ▆")
+}
+
+func TestContainerAndProjectCoreScale(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	s.SetSize(120, 24)
+	var d Dashboard
+	f := DemoFrame(0, 1)
+	f.Items = f.Items[:1]
+	f.Host.CPU = p.Value(25)
+	f.Host.Memory = p.Value(52)
+	f.Host.Capacity = p.Value(100)
+	f.Items[0].Metrics.CPU = p.Value(50)
+	d.Accept(f)
+	f.Seq++
+	f.Items[0].Metrics.CPU = p.Value(180)
+	d.Accept(f)
+	for _, all := range []bool{false, true} {
+		d.all = all
+		d.Draw(s, f.At)
+		for pos, want := range map[[2]int]rune{{88, 7}: '▂', {88, 8}: '▄', {56, 14}: '▄', {57, 14}: '↑'} {
+			if got, _, _, _ := s.GetContent(pos[0], pos[1]); got != want {
+				t.Errorf("all=%t %v = %q want %q", all, pos, got, want)
+			}
+		}
+	}
+	d.detail = f.Items[0].ID
+	d.Draw(s, f.At)
+	if got, _, _, _ := s.GetContent(88, 8); got != '▄' {
+		t.Errorf("container detail %q", got)
+	}
+}
