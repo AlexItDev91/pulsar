@@ -62,9 +62,12 @@ func (c canvas) ruleWidth(y, width int) {
 	}
 	c.put(0, y, 0x35485f, strings.Repeat(ch, width))
 }
+func (data series) tail(width int) series {
+	data.samples = data.samples[max(0, len(data.samples)-width):]
+	return data
+}
 func (c canvas) trend(x, y int, col int32, data series, end int) {
-	data.samples = data.samples[max(0, len(data.samples)-(end-x-1)):]
-	c.graph(x, y, col, data)
+	c.graph(x, y, col, data.tail(end-x-1))
 }
 
 func (c canvas) graph(x, y int, col int32, data series) {
@@ -72,7 +75,7 @@ func (c canvas) graph(x, y int, col int32, data series) {
 		for i, m := range data.samples {
 			if m.State == p.OK {
 				color := col
-				if data.hostPercent {
+				if data.highlightPercent {
 					color = level(m, loadWarning).color(col)
 				}
 				c.put(x+i, y, color, percentGlyph(m.N, c.ascii))
@@ -101,15 +104,25 @@ func percentGlyph(value float64, ascii bool) string {
 	return string([]rune(glyphs)[level])
 }
 
+func ratePeak(samples []p.Metric) float64 {
+	var peak float64
+	for _, m := range samples {
+		if m.State == p.OK {
+			peak = max(peak, m.N)
+		}
+	}
+	if peak == 0 {
+		return 1
+	}
+	return peak
+}
+
 func (c canvas) rateGraph(x, y int, col int32, series []p.Metric) {
 	glyph := []rune("▁▂▃▄▅▆▇█")
 	if c.ascii {
 		glyph = []rune("._-=+*#@")
 	}
-	peak := 1.0
-	for _, m := range series {
-		peak = max(peak, m.N)
-	}
+	peak := ratePeak(series)
 	for i, m := range series {
 		if m.State == p.OK {
 			level := math.Round((m.N / peak) * float64(len(glyph)-1))
@@ -136,6 +149,29 @@ type hostGauge struct {
 	severity    severity
 }
 
+func (c canvas) bar(y int, col int32, ratio float64) {
+	full, empty := "━", "┄"
+	if c.ascii {
+		full, empty = "#", "."
+	}
+	const width = 16
+	filled := int(math.Round(width * ratio))
+	if ratio < 1 {
+		filled = min(filled, width-1)
+	}
+	c.put(9+filled, y, muted, strings.Repeat(empty, width-filled))
+	c.put(9, y, col, strings.Repeat(full, filled))
+}
+
+func (c canvas) percent(y int, col int32, ratio float64) {
+	percent := int(100 * ratio)
+	// Multiplying a ratio such as 0.29 by 100 can land just below 29.
+	if float64(percent+1)/100 <= ratio {
+		percent++
+	}
+	c.put(26, y, col, fmt.Sprintf("%3d%%", percent))
+}
+
 func (c canvas) gauge(y int, g hostGauge) {
 	label, n, limit := g.label, g.used, g.limit
 	col := g.severity.color(g.normal)
@@ -152,24 +188,9 @@ func (c canvas) gauge(y int, g hostGauge) {
 	}
 	if n.State == p.OK && limit.State == p.OK && limit.N > 0 {
 		ratio := min(1.0, n.N/limit.N)
-		full, empty := "━", "┄"
-		if c.ascii {
-			full, empty = "#", "."
-		}
-		const width = 16
-		filled := int(math.Round(width * ratio))
-		if ratio < 1 {
-			filled = min(filled, width-1)
-		}
-		c.put(9+filled, y, muted, strings.Repeat(empty, width-filled))
-		c.put(9, y, col, strings.Repeat(full, filled))
+		c.bar(y, col, ratio)
 		if label != "CPU" {
-			percent := int(100 * ratio)
-			// Multiplying a ratio such as 0.29 by 100 can land just below 29.
-			if float64(percent+1)/100 <= ratio {
-				percent++
-			}
-			c.put(26, y, col, fmt.Sprintf("%3d%%", percent))
+			c.percent(y, col, ratio)
 		}
 	}
 	c.put(32, y, col, desc)
@@ -452,21 +473,13 @@ func (c canvas) row(y int, name string, selected bool) {
 	c.put(4, y, col, fitLabel(name, 21, c.ascii))
 }
 func (d *Dashboard) drawDetail(c canvas, y int) {
-	m := d.frame.Host
-	title := "HOST"
+	c.put(2, c.h-1, muted, "B Back   SPACE Pause   Q Quit")
 	if d.detail != "@host" {
-		title = "Instance no longer present"
-		m = p.Metrics{}
-		for _, v := range d.frame.Items {
-			if v.ID == d.detail {
-				m = v.Metrics
-				workload := workloadLabel(v.Project+" - "+v.Name, v.Environment)
-				title = fitLabel(workload, c.w-18, c.ascii) + fmt.Sprintf("  %.12s", v.ID)
-				break
-			}
-		}
+		d.drawContainer(c, y)
+		return
 	}
-	c.put(2, y, cyan, title)
+	m := d.frame.Host
+	c.put(2, y, cyan, "HOST")
 	y++
 	for i, r := range []struct {
 		name  string
@@ -476,39 +489,26 @@ func (d *Dashboard) drawDetail(c canvas, y int) {
 	}{
 		{"CPU", m.CPU, 1, "%"}, {"RAM", m.Memory, mib, " MiB"}, {"CAPACITY", m.Capacity, mib, " MiB"}, {"DISK", m.Disk, gib, " GiB"}, {"READ", m.Read, mib, " MiB/s"}, {"WRITE", m.Write, mib, " MiB/s"}, {"NET RX", m.RX, 125000, " Mb/s"}, {"NET TX", m.TX, 125000, " Mb/s"},
 	} {
-		if i == 3 && d.detail != "@host" {
-			continue
-		}
 		col := int32(cyan)
 		if i%2 == 1 {
 			col = violet
 		}
 		valueColor := col
-		if d.detail == "@host" {
-			switch r.name {
-			case "CPU":
-				valueColor = d.status.cpu.color(col)
-			case "RAM":
-				valueColor = d.status.ram.color(col)
-			case "DISK":
-				valueColor = d.status.disk.color(col)
-			}
+		switch r.name {
+		case "CPU":
+			valueColor = d.status.cpu.color(col)
+		case "RAM":
+			valueColor = d.status.ram.color(col)
+		case "DISK":
+			valueColor = d.status.disk.color(col)
 		}
 		c.put(2, y, valueColor, fmt.Sprintf("%-10s %s", r.name, number(r.value, r.scale, r.unit)))
 		k := strings.TrimPrefix(r.name, "NET ")
-		if d.detail != "@host" {
-			if i == 0 {
-				k = "c:" + d.detail
-			} else {
-				k = ""
-			}
-		}
 		if w := c.w; w >= 70 {
 			c.graph(w-32, y, col, d.history[k])
 		}
 		y++
 	}
-	c.put(2, c.h-1, muted, "B Back   SPACE Pause   Q Quit")
 }
 
 func (d *Dashboard) drawHostHistory(c canvas, y int, paused bool) {

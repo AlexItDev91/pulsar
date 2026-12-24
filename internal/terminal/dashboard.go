@@ -15,9 +15,9 @@ const (
 )
 
 type series struct {
-	samples     []p.Metric
-	percent     bool
-	hostPercent bool
+	samples          []p.Metric
+	percent          bool
+	highlightPercent bool
 }
 
 func utilization(used, capacity p.Metric) p.Metric {
@@ -159,19 +159,22 @@ func (d *Dashboard) Accept(f p.Frame) {
 			a = append(a, p.Metric{})
 		}
 		a = append(a, v)
-		next[id] = series{samples: a[max(0, len(a)-historySize):], percent: percent, hostPercent: id == "CPU" || id == "RAM"}
+		next[id] = series{samples: a[max(0, len(a)-historySize):], percent: percent, highlightPercent: id == "CPU" || id == "RAM"}
+	}
+	saveResources := func(prefix string, m p.Metrics) {
+		save(prefix+"RAM", utilization(m.Memory, m.Capacity), true)
+		save(prefix+"READ", m.Read, false)
+		save(prefix+"WRITE", m.Write, false)
+		save(prefix+"RX", m.RX, false)
+		save(prefix+"TX", m.TX, false)
 	}
 	for _, v := range f.Items {
-		save("c:"+v.ID, v.Metrics.CPU, true)
+		key := "c:" + v.ID
+		save(key, v.Metrics.CPU, true)
+		saveResources(key+":", v.Metrics)
 	}
-	m := f.Host
-	save("CPU", m.CPU, true)
-	save("RAM", utilization(m.Memory, m.Capacity), true)
-
-	save("READ", m.Read, false)
-	save("WRITE", m.Write, false)
-	save("RX", m.RX, false)
-	save("TX", m.TX, false)
+	save("CPU", f.Host.CPU, true)
+	saveResources("", f.Host)
 	overview := Dashboard{frame: f}
 	for _, r := range overview.rows() {
 		save("p:"+r.id, r.metrics.CPU, true)

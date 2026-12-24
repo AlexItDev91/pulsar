@@ -96,7 +96,38 @@ func TestContainerHistoryWindow(t *testing.T) {
 	f.Seq++
 	d.Accept(f)
 	d.Draw(s, f.At)
-	if !strings.Contains(screenLine(s, 4), "Instance no longer present") {
+	if !strings.Contains(screenLine(s, 3), "Instance no longer present") {
 		t.Fatal("missing instance not reported")
+	}
+}
+
+func TestContainerMemoryColorsAndPause(t *testing.T) {
+	s := healthScreen(t)
+	var d Dashboard
+	f := DemoFrame(0, 1)
+	f.Items = f.Items[:1]
+	f.Items[0].Metrics.Memory = f.Items[0].Metrics.Capacity
+	d.Accept(f)
+	d.detail = f.Items[0].ID
+	d.Key(tcell.NewEventKey(tcell.KeyRune, ' ', 0))
+	f.Seq++
+	f.Items = append([]p.Item(nil), f.Items...)
+	f.Items[0].Metrics.Memory = p.Value(0)
+	d.Accept(f)
+	d.Draw(s, f.At)
+	if !strings.Contains(screenLine(s, 9), "100%") {
+		t.Fatal("paused memory display changed")
+	}
+	d.Key(tcell.NewEventKey(tcell.KeyRune, ' ', 0))
+	d.Draw(s, f.At)
+	for x, want := range []int32{red, violet} {
+		_, style, _ := s.Get(88+x, 9)
+		fg, _, _ := style.Decompose()
+		if fg != tcell.NewHexColor(want) {
+			t.Errorf("wrong RAM history color at sample %d", x)
+		}
+	}
+	if !strings.Contains(screenLine(s, 0), "HEALTHY") {
+		t.Fatal("container changed host status")
 	}
 }
