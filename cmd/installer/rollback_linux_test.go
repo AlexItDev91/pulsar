@@ -81,3 +81,52 @@ esac
 		})
 	}
 }
+
+func TestTelegramRotationDuringStartup(t *testing.T) {
+	const script = `#!/bin/sh
+case "$1" in
+ is-active) echo "$STATE"; exit 3 ;;
+ is-enabled) echo enabled ;;
+ restart)
+   cat "$CONFIG" >> "$CONFIG.started"
+   if test "$FAIL_NEW" = yes && test "$(cat "$CONFIG")" = new; then exit 1; fi ;;
+ disable) touch "$CONFIG.disabled" ;;
+esac
+`
+	for _, tc := range []struct {
+		name, state, failNew, wantConfig, wantStarted string
+		wantErr                                       bool
+	}{
+		{"rotate", "activating", "no", "new", "new", false},
+		{"restore", "activating", "yes", "old", "newold", true},
+		{"unknown", "unknown", "no", "old", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "settings")
+			t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+			t.Setenv("STATE", tc.state)
+			t.Setenv("FAIL_NEW", tc.failNew)
+			t.Setenv("CONFIG", path)
+			if err := os.WriteFile(filepath.Join(dir, "systemctl"), []byte(script), 0700); err != nil {
+				t.Fatal(err)
+			}
+			old := []byte("old")
+			if err := os.WriteFile(path, old, 0600); err != nil {
+				t.Fatal(err)
+			}
+			err := activateTelegram(path, []byte("new"), old)
+			if (err != nil) != tc.wantErr {
+				t.Errorf("unexpected activation result: %v", err)
+			}
+			got, err := os.ReadFile(path)
+			if err != nil || string(got) != tc.wantConfig {
+				t.Errorf("configuration: %q, %v", got, err)
+			}
+			started, _ := os.ReadFile(path + ".started")
+			if string(started) != tc.wantStarted || exists(path+".disabled") {
+				t.Errorf("unexpected service state, restart sequence %q", started)
+			}
+		})
+	}
+}
