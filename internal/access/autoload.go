@@ -69,6 +69,36 @@ func (v Profile) keyPath(dir string) (string, error) {
 	return path, nil
 }
 
+// ssh-keygen can prefer a stale adjacent .pub file. A private temporary
+// directory provides a name without a companion so OpenSSH fingerprints
+// the public portion embedded in the key file, even when it is encrypted.
+func (v Profile) verifyKeyFile(ctx context.Context, path string) error {
+	tool := sshPath()
+	if !filepath.IsAbs(tool) {
+		return errors.New("system OpenSSH unavailable")
+	}
+	dir, e := os.MkdirTemp("", "pulsar-key-")
+	if e != nil {
+		return e
+	}
+	defer os.RemoveAll(dir)
+	if e = checkPath(dir, true); e != nil {
+		return e
+	}
+	alias := filepath.Join(dir, "view")
+	if e = os.Symlink(path, alias); e != nil {
+		return errors.New("automatic key verification requires local symbolic links. Use the preloaded agent mode")
+	}
+	keygen := filepath.Join(filepath.Dir(tool), "ssh-keygen"+filepath.Ext(tool))
+	out, e := exec.CommandContext(ctx, keygen, "-E", "sha256", "-lf", alias).Output()
+	fields := strings.Fields(string(out))
+	_, expected, parseErr := PublicKey(v.Identity)
+	if e != nil || parseErr != nil || len(fields) < 2 || fields[1] != expected {
+		return errors.New("OpenSSH could not verify the viewing key against the enrolled fingerprint")
+	}
+	return nil
+}
+
 // Only OpenSSH opens the private key. Recheck the selected identity after loading.
 func (v Profile) loadKey(ctx context.Context, setup bool) error {
 	if v.Autoload == "" {
@@ -96,6 +126,9 @@ func (v Profile) loadKey(ctx context.Context, setup bool) error {
 	}
 	if !(setup && runtime.GOOS == "darwin") && contains() {
 		return nil
+	}
+	if e = v.verifyKeyFile(ctx, path); e != nil {
+		return e
 	}
 	args := []string{path}
 	if runtime.GOOS == "darwin" {
