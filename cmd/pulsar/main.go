@@ -37,12 +37,13 @@ func run() error {
 	ascii := flag.Bool("ascii", false, "use only ASCII terminal glyphs")
 	once := flag.Bool("once", false, "print one validated JSON snapshot and exit")
 	flag.Parse()
-	if flag.NArg() != 0 || (*demo && (*stdin || *socket != "")) || (*stdin && *socket != "") {
+	if (flag.NArg() != 0 && (*demo || *stdin || *socket != "")) || (*demo && (*stdin || *socket != "")) || (*stdin && *socket != "") {
 		return fmt.Errorf("select one source: --demo, --stdin or --socket PATH")
 	}
+	_, mono := os.LookupEnv("NO_COLOR")
+	d := terminal.Dashboard{Demo: *demo, ASCII: *ascii, Mono: mono}
 	if !*demo && !*stdin && *socket == "" {
-		flag.Usage()
-		return nil
+		return remote(flag.Args(), d, *once)
 	}
 	var in io.Reader = os.Stdin
 	if *socket != "" {
@@ -59,8 +60,9 @@ func run() error {
 		}
 		return snapshot(in, os.Stdout)
 	}
-	_, mono := os.LookupEnv("NO_COLOR")
-	d := terminal.Dashboard{Demo: *demo, ASCII: *ascii, Mono: mono}
+	return display(&d, p.NewReader(in))
+}
+func display(d *terminal.Dashboard, r source) error {
 	s, e := tcell.NewScreen()
 	if e != nil {
 		return e
@@ -75,13 +77,13 @@ func run() error {
 	go s.ChannelEvents(events, ctx.Done())
 	data := make(chan p.Frame)
 	done := make(chan error, 1)
-	if *demo {
+	if d.Demo {
 		for range 30 {
 			d.AdvanceDemo()
 		}
 	} else {
 		go func() {
-			r := p.NewReader(in)
+
 			for {
 				f, e := r.Next()
 				if e != nil {
@@ -111,7 +113,7 @@ func run() error {
 		case f := <-data:
 			d.Accept(f)
 		case <-tick.C:
-			if *demo {
+			if d.Demo {
 				d.AdvanceDemo()
 			}
 		case ev, ok := <-events:
@@ -122,6 +124,9 @@ func run() error {
 			case *tcell.EventResize:
 				s.Sync()
 			case *tcell.EventKey:
+				if d.Profile != "" && key.Rune() == 's' {
+					return switchServer
+				}
 				if d.Key(key) {
 					return nil
 				}

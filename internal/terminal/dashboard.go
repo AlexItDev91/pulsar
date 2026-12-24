@@ -20,6 +20,7 @@ type row struct {
 	metrics  p.Metrics
 }
 type Dashboard struct {
+	Profile                   string
 	Demo, ASCII, Mono         bool
 	Server                    int
 	frame                     p.Frame

@@ -146,6 +146,9 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	} else {
 		c.put(2, 0, cyan, "PULSAR")
 	}
+	if d.Profile != "" {
+		state = fmt.Sprintf("%.18s  %s", d.Profile, state)
+	}
 	if d.Demo {
 		state = "DEMO  " + state
 	}
@@ -250,7 +253,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	}
 	c.rule(h - 2)
 	help := "Enter open  b back  a all  i issues  h host  Space pause  q quit"
-	if d.Demo {
+	if d.Demo || d.Profile != "" {
 		help += "  s servers"
 	}
 	if w < 80 {
