@@ -32,6 +32,10 @@ type row struct {
 	metrics  p.Metrics
 }
 type Dashboard struct {
+	Profiles                  []string
+	SwitchTo                  string
+	picking                   bool
+	cursor                    int
 	Profile                   string
 	Demo, ASCII, Mono         bool
 	Server                    int
@@ -167,6 +171,9 @@ func (d *Dashboard) Key(ev *tcell.EventKey) bool {
 	ch := strings.ToLower(string(ev.Rune()))
 	if ch == "q" || ev.Key() == tcell.KeyCtrlC {
 		return true
+	}
+	if d.serverKey(ev.Key(), ch) {
+		return false
 	}
 	if d.paused != nil {
 		if ch == " " {

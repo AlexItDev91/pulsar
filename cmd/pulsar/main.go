@@ -132,11 +132,11 @@ func display(d *terminal.Dashboard, r source) error {
 			case *tcell.EventResize:
 				s.Sync()
 			case *tcell.EventKey:
-				if d.Profile != "" && key.Rune() == 's' {
-					return switchServer
-				}
 				if d.Key(key) {
 					return nil
+				}
+				if d.SwitchTo != "" {
+					return switchServer
 				}
 			}
 		}

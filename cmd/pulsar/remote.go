@@ -233,6 +233,9 @@ func remote(args []string, d terminal.Dashboard, once bool) error {
 			return json.NewEncoder(os.Stdout).Encode(f)
 		}
 		view := d
+		for _, server := range list {
+			view.Profiles = append(view.Profiles, server.ID+" / "+server.Environment)
+		}
 		view.Profile = v.ID + " / " + v.Environment
 		session, e := v.Open(ctx)
 		if e != nil {
@@ -243,10 +246,7 @@ func remote(args []string, d terminal.Dashboard, once bool) error {
 		if e != switchServer {
 			return e
 		}
-		if len(list) == 1 {
-			return nil
-		}
-		id = ""
+		id = view.SwitchTo
 	}
 }
 

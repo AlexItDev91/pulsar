@@ -191,6 +191,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		c.put(0, 0, amber, "PULSAR  60x16 minimum   q quit")
 		return
 	}
+	active := d
 	paused := d.paused != nil
 	state := "LIVE"
 	if d.processes.open && !d.processes.selected.IsZero() {
@@ -236,6 +237,10 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		c.put(end-utf8.RuneCountInString(label), 0, amber, label)
 	}
 	c.put(right-len(state), stateRow, amber, state)
+	if active.picking {
+		active.drawServers(c, y)
+		return
+	}
 	if d.menu {
 		c.rule(y)
 		c.put(2, y+2, cyan, "Select server")
