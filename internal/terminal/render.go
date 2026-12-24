@@ -31,6 +31,7 @@ type canvas struct {
 	tcell.Screen
 	w, h        int
 	mono, ascii bool
+	painted     []bool
 }
 
 func (c canvas) put(x, y int, color int32, s string) {
@@ -43,6 +44,9 @@ func (c canvas) put(x, y int, color int32, s string) {
 			return
 		}
 		if x >= 0 && y >= 0 && y < c.h {
+			if c.painted != nil {
+				c.painted[y*c.w+x] = true
+			}
 			c.SetContent(x, y, r, nil, style)
 		}
 		x++
@@ -95,7 +99,7 @@ func (c canvas) gauge(y int, label string, n, limit p.Metric, col int32) {
 			full, empty = "#", "."
 		}
 		filled := int(math.Round(16 * ratio))
-		c.put(9, y, muted, strings.Repeat(empty, 16))
+		c.put(9+filled, y, muted, strings.Repeat(empty, 16-filled))
 		c.put(9, y, col, strings.Repeat(full, filled))
 		if label != "CPU" {
 			c.put(26, y, col, fmt.Sprintf("%3.0f%%", 100*ratio))
@@ -105,13 +109,20 @@ func (c canvas) gauge(y int, label string, n, limit p.Metric, col int32) {
 }
 func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	w, h := s.Size()
-	c := canvas{s, w, h, d.Mono, d.ASCII}
+	c := canvas{s, w, h, d.Mono, d.ASCII, make([]bool, w*h)}
 	style := tcell.StyleDefault
 	if !c.mono {
 		style = style.Background(tcell.NewHexColor(base))
 	}
-	s.Fill(' ', style)
-	defer s.Show()
+	// Blanking the screen before drawing marks unchanged text dirty in tcell.
+	defer func() {
+		for i, painted := range c.painted {
+			if !painted {
+				s.SetContent(i%w, i/w, ' ', nil, style)
+			}
+		}
+		s.Show()
+	}()
 	if w < 60 || h < 16 {
 		c.put(0, 0, amber, "PULSAR  60x16 minimum   q quit")
 		return
