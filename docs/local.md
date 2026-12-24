@@ -1,6 +1,6 @@
 # Local prototype testing
 
-The current prototype is for a trusted development machine. It makes no system configuration changes. Do not deploy it as a production service or use it for automatic recovery.
+The local testing workflow is for a trusted development machine. It makes no system configuration changes. See [the alpha guide](alpha.md) for SSH tests. Do not deploy it as a production service or use it for automatic recovery.
 
 ## Validate a snapshot
 

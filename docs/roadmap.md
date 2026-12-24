@@ -23,7 +23,8 @@ The SSH arrow shows which side opens the connection. Snapshots travel from the s
 - [ ] Separate Linux, Docker, and application data collection from health evaluation and presentation. Continue monitoring the host when Docker is absent.
 - [ ] Share one snapshot across viewers and send numbered updates. Test container restarts, counter resets, shared volumes, and gaps after a disconnect.
 - [ ] Collect task start and finish times, poll outcomes, the age of the oldest ready job, and the number of pending jobs. Distinguish an empty successful poll from a missing report. Exclude job payloads.
-- [ ] Implement [restricted SSH access](access.md). Run acceptance checks on all three client platforms. Verify that two devices can be enrolled and revoked independently.
+- [x] Implement [restricted SSH access](access.md) for the alpha.
+- [ ] Run acceptance checks on all three client platforms. Verify that two devices can be enrolled and revoked independently.
 
 ## 3. Checks and alerts
 
@@ -40,6 +41,7 @@ The SSH arrow shows which side opens the connection. Snapshots travel from the s
 
 ## 5. Packaging and acceptance
 
-- [ ] Produce verifiable packages and test [installation with and without Ansible](installation.md). Cover repeat runs, rebooting offline, upgrades, and rollback.
+- [x] Build pinned installers and clients for the [public alpha](alpha.md).
+- [ ] Complete acceptance testing for [installation with and without Ansible](installation.md). Cover repeat runs, rebooting offline, upgrades, and rollback.
 - [ ] Compare identical workloads without the agent, with the agent, and with multiple viewers. Run at least three paired trials after warm-up and a 24-hour test for memory and disk growth. Report measurements separately from targets.
 - [ ] Compare the received stream with the original measurements during normal operation and after a disconnect. Measure buffer exhaustion separately. Keep gaps visible when aggregating samples.

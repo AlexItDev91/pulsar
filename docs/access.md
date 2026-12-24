@@ -1,6 +1,6 @@
 # Pulsar client profiles and SSH access
 
-This document describes the proposed first release. Keep real host configurations and keys out of the repository.
+For current commands, supported features and limitations, see the [alpha guide](alpha.md). The following sections describe the target design and acceptance criteria. Keep real profiles and keys out of the repository.
 
 ## Selecting a server
 

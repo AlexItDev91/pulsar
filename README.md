@@ -2,7 +2,9 @@
 
 Pulsar is a terminal monitor for Linux servers and Docker containers. The design pairs a read-only SSH client for macOS, Windows, and Linux with a Linux agent that watches services and collects metrics even when every terminal is closed.
 
-**Status — local prototype.** You can explore two fictional hosts, collect real Linux metrics, and inspect containers through a local Docker Engine socket. Remote SSH enrollment, alerts, automatic recovery, service installation, and release packages are still planned.
+**Status — public alpha for disposable test machines.** [Download v0.1.0-alpha.1](https://github.com/AlexItDev91/pulsar/releases/tag/v0.1.0-alpha.1) and follow the [verification and SSH setup guide](docs/alpha.md). The collector runs under systemd. Alerts, application monitoring and automatic recovery remain planned.
+
+Run `pulsar install-command` on a verified release client. Paste the output into the Linux server console. After installation, run `sudo /opt/pulsar/current/installer authorize` there and `pulsar server add` on the workstation. Use a dedicated viewing key. Docker monitoring requires an explicit opt-in.
 
 ## Try it locally
 

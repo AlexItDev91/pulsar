@@ -1,6 +1,6 @@
 # Installing the Pulsar client and agent
 
-This is the design for the first release. Program names and paths are provisional. No installation packages are available yet.
+For current commands, supported features and limitations, see the [alpha guide](alpha.md). The following sections describe the target design and acceptance criteria. Keep real profiles and keys out of the repository.
 
 ## One repository, separate packages
 
