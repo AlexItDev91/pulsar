@@ -1,4 +1,7 @@
-# Pulsar
+<p align="center">
+  <img src="docs/brand/pulsar.svg" width="112" height="112" alt="">
+</p>
+<h1 align="center">Pulsar</h1>
 
 Pulsar monitors Linux servers from the terminal. It runs directly on the host without Docker. A local collector tracks CPU, memory, disk usage, disk I/O and network traffic. A read-only SSH client displays the results on macOS, Windows or Linux. Container metrics are optional.
 
