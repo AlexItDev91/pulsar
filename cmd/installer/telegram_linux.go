@@ -144,22 +144,54 @@ func configureTelegram() error {
 	return nil
 }
 
+func alertStatus(query, yes, no string) (bool, error) {
+	out, err := exec.Command("systemctl", query, alertService).Output()
+	status := strings.TrimSpace(string(out))
+	if status == yes && err == nil {
+		return true, nil
+	}
+	if status == no || query == "is-active" && status == "failed" {
+		return false, nil
+	}
+	return false, fmt.Errorf("cannot determine prior alerts state with systemctl %s", query)
+}
+
 func activateTelegram(path string, data, old []byte) error {
-	var err error
+	if err := command("systemctl", "daemon-reload"); err != nil {
+		return err
+	}
+	active, err := alertStatus("is-active", "active", "inactive")
+	if err != nil {
+		return err
+	}
+	enabled, err := alertStatus("is-enabled", "enabled", "disabled")
+	if err != nil {
+		return err
+	}
 	if err = write(path, data, 0600); err != nil {
 		return err
 	}
-	if err = command("systemctl", "daemon-reload"); err == nil {
+
+	// Activate only after boot registration succeeds.
+	if err = command("systemctl", "enable", alertService); err == nil {
 		err = command("systemctl", "restart", alertService)
 	}
 	if err == nil {
-		err = command("systemctl", "enable", alertService)
+		return nil
 	}
-	if err != nil {
-		if len(old) > 0 {
-			return errors.Join(err, write(path, old, 0600), command("systemctl", "restart", alertService))
-		}
-		return errors.Join(err, command("systemctl", "stop", alertService), os.Remove(path))
+	stopErr := command("systemctl", "stop", alertService)
+	var restoreErr error
+	if len(old) > 0 {
+		restoreErr = write(path, old, 0600)
+	} else {
+		restoreErr = os.Remove(path)
 	}
-	return nil
+	err = errors.Join(err, stopErr, restoreErr)
+	if !enabled || restoreErr != nil {
+		err = errors.Join(err, command("systemctl", "disable", alertService))
+	}
+	if active && len(old) > 0 && restoreErr == nil && stopErr == nil {
+		err = errors.Join(err, command("systemctl", "restart", alertService))
+	}
+	return err
 }
