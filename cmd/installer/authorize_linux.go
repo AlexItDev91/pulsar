@@ -146,12 +146,17 @@ func setupSSH(original []byte, unit string, mode os.FileMode) error {
 }
 
 func (s sshFiles) setup(original []byte, unit string, mode os.FileMode) error {
+	source, e := os.Lstat(s.path)
+	if e != nil || !source.Mode().IsRegular() || source.Mode().Perm() != mode {
+		return errors.New("expected unchanged SSH configuration file")
+	}
 	tmp, e := os.CreateTemp(filepath.Dir(s.path), ".pulsar-policy-")
 	if e != nil {
 		return e
 	}
 	defer os.Remove(tmp.Name())
-	if _, e = tmp.Write(append(bytes.Clone(original), policy...)); e != nil {
+	candidate := append(bytes.Clone(original), policy...)
+	if _, e = tmp.Write(candidate); e != nil {
 		tmp.Close()
 		return e
 	}
@@ -161,35 +166,83 @@ func (s sshFiles) setup(original []byte, unit string, mode os.FileMode) error {
 	if e = verifyPolicy(tmp.Name()); e != nil {
 		return e
 	}
-	backup := s.backup
-	if exists(backup) {
-		return errors.New("previous SSH backup exists, inspect it before enrollment")
-	}
-	if e = write(backup, original, 0600); e != nil {
-		return e
-	}
-	if e = command("useradd", "--system", "--gid", viewer, "--no-create-home", "--home-dir", config, "--shell", "/usr/sbin/nologin", "--password", "*", viewer); e != nil {
-		return e
-	}
-	// No key is authorized until the active daemon has the validated policy.
 	if e = command("sshd", "-t"); e != nil {
 		return e
-	}
-	latest, e := os.ReadFile(s.path)
-	if e != nil || !bytes.Equal(latest, original) {
-		return errors.New("SSH configuration changed during enrollment")
 	}
 	if e = os.Chmod(tmp.Name(), mode); e != nil {
 		return e
 	}
-	if e = os.Rename(tmp.Name(), s.path); e != nil {
+	proposed, e := os.Lstat(tmp.Name())
+	if e != nil {
 		return e
+	}
+	saved, e := s.saveOriginal(original)
+	if e != nil {
+		return e
+	}
+	cleanup := func(cause error) error {
+		if !unchangedSSHFile(s.backup, saved, original) {
+			return errors.Join(cause, errors.New("SSH backup changed during enrollment, inspect it before retrying"))
+		}
+		return errors.Join(cause, os.Remove(s.backup))
+	}
+	if !unchangedSSHFile(s.path, source, original) {
+		return errors.New("SSH configuration changed during enrollment, original backup retained")
+	}
+	if e = os.Rename(tmp.Name(), s.path); e != nil {
+		return cleanup(e)
 	}
 	if e = verifyPolicy(s.path); e == nil {
 		e = command("systemctl", "reload", unit)
 	}
-	if e != nil {
-		return errors.Join(e, write(s.path, original, mode), command("systemctl", "reload", unit))
+	if !unchangedSSHFile(s.path, proposed, candidate) {
+		return errors.Join(e, errors.New("SSH configuration changed during activation, original backup retained"))
 	}
-	return nil
+	// No account or key exists until the daemon has accepted the restricted policy.
+	if e == nil {
+		e = command("useradd", "--system", "--gid", viewer, "--no-create-home", "--home-dir", config, "--shell", "/usr/sbin/nologin", "--password", "*", viewer)
+	}
+	if e == nil {
+		return nil
+	}
+	if !unchangedSSHFile(s.path, proposed, candidate) {
+		return errors.Join(e, errors.New("SSH configuration changed before rollback, original backup retained"))
+	}
+	if err := write(s.path, original, mode); err != nil {
+		return errors.Join(e, err)
+	}
+	return cleanup(errors.Join(e, command("systemctl", "reload", unit)))
+}
+
+// Publish only a complete backup, without replacing an earlier administrator copy.
+func (s sshFiles) saveOriginal(original []byte) (os.FileInfo, error) {
+	f, err := os.CreateTemp(filepath.Dir(s.backup), ".pulsar-backup-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(f.Name())
+	if _, err = f.Write(original); err == nil {
+		err = f.Sync()
+	}
+	info, statErr := f.Stat()
+	if err = errors.Join(err, statErr, f.Close()); err != nil {
+		return nil, err
+	}
+	if err = os.Link(f.Name(), s.backup); os.IsExist(err) {
+		return nil, errors.New("previous SSH backup exists, inspect it before enrollment")
+	}
+	return info, err
+}
+
+func unchangedSSHFile(path string, created os.FileInfo, want []byte) bool {
+	info, err := os.Lstat(path)
+	if err != nil || !os.SameFile(info, created) || info.Mode() != created.Mode() || !info.ModTime().Equal(created.ModTime()) {
+		return false
+	}
+	now, old := info.Sys().(*syscall.Stat_t), created.Sys().(*syscall.Stat_t)
+	if now.Uid != old.Uid || now.Gid != old.Gid {
+		return false
+	}
+	data, err := os.ReadFile(path)
+	return err == nil && bytes.Equal(data, want)
 }
