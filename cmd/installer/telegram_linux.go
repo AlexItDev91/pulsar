@@ -147,6 +147,13 @@ func configureTelegram() error {
 func alertStatus(query, yes, no string) (bool, error) {
 	out, err := exec.Command("systemctl", query, alertService).Output()
 	status := strings.TrimSpace(string(out))
+	// systemctl exits with 3 while a service is still trying to start.
+	if query == "is-active" && status == "activating" {
+		exit, ok := err.(*exec.ExitError)
+		if err == nil || ok && exit.ExitCode() == 3 {
+			return true, nil
+		}
+	}
 	if status == yes && err == nil {
 		return true, nil
 	}
