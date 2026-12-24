@@ -1,21 +1,21 @@
 # Pulsar
 
-Терминальный монитор Linux-серверов и Docker-контейнеров. Клиент для macOS, Windows и Linux подключается к выбранному серверу по SSH. Серверный агент собирает показатели и следит за состоянием служб независимо от открытых терминалов.
+Pulsar is a terminal monitor for Linux servers and Docker containers. The design pairs a read-only SSH client for macOS, Windows, and Linux with a Linux agent that watches services and collects metrics even when every terminal is closed.
 
-**Статус — проектирование.** В репозитории пока только документация. Команды, интерфейс и параметры установки описывают будущую версию.
+**Project status — design phase.** This repository currently contains documentation only. The commands, screens, and installation procedures describe the planned first release.
 
-## Как это будет работать
+## How it will work
 
-1. Администратор устанавливает серверный комплект одной командой в консоли Linux или через Ansible.
-2. Оператор регистрирует открытый ключ для просмотра и проверяет подлинность сервера через доверенный канал.
-3. При запуске `pulsar` выбирает сервер, открывает обзор и переходит к проекту, контейнеру или фоновой задаче.
-4. После закрытия клиента сервер продолжает сбор данных и отправку оповещений. Автоматическое восстановление включается отдельно локальной политикой.
+1. An administrator installs the server components with one command in a Linux terminal or through Ansible.
+2. An operator registers a public key for read-only access and verifies the server’s identity through a trusted channel.
+3. The operator runs `pulsar`, selects a server, and opens the overview. From there, they can inspect a project, container, or background task.
+4. When the client exits, the agent continues collecting metrics and sending alerts. A separate local policy controls automatic recovery.
 
-## Документация
+## Documentation
 
-- [Компоненты, границы доступа и план разработки](docs/roadmap.md)
-- [Экран, метрики, передача данных и бюджет ресурсов](docs/monitoring.md)
-- [Первый запуск, несколько серверов и SSH](docs/access.md)
-- [Сборки, установка одной командой, обновление и откат](docs/installation.md)
+- [Architecture, permissions, and development roadmap](docs/roadmap.md)
+- [Terminal layout, metrics, data delivery, and resource budget](docs/monitoring.md)
+- [First connection, multiple servers, and SSH access](docs/access.md)
+- [Builds, one-command installation, upgrades, and rollback](docs/installation.md)
 
-[Лицензия MIT](LICENSE)
+[MIT license](LICENSE)

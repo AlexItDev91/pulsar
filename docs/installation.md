@@ -1,69 +1,69 @@
-# Pulsar. Один репозиторий, установка клиента и агента
+# Installing the Pulsar client and agent
 
-Проект первой версии. Имена программ и каталогов ниже предложены для реализации. Готовых установочных пакетов пока нет.
+This is the design for the first release. Program names and paths are provisional. No installation packages are available yet.
 
-## Один GitHub-репозиторий Pulsar
+## One repository, separate packages
 
-Один Go-модуль, общая версия выпуска и отдельные точки входа. На рабочую станцию ставится только клиент. На сервер доставляется один комплект с раздельными программами для разных полномочий.
+One Go module provides several entry points and a shared release version. Install only the client on a workstation. The Linux server bundle contains separate programs with distinct privileges.
 
-| Путь в Pulsar | Назначение | Куда устанавливать |
+| Path | Purpose | Installation target |
 |---|---|---|
-| `cmd/pulsar` | Терминальный интерфейс, профили, запуск системного OpenSSH | macOS, Windows, Linux |
-| `cmd/installer` | Самодостаточный установщик с серверным комплектом, проверкой окружения и откатом | Linux, однократный запуск из консоли или через Ansible |
-| `cmd/collector` | Сбор показателей и проверка состояния независимо от зрителей | Linux, постоянная служба systemd |
-| `cmd/exporter` | Чтение локальной сводки и выдача потока в SSH | Linux, запускается только на время просмотра |
-| `cmd/recover` | Ограниченное восстановление по локальной политике | Linux, отдельно от экспортёра. Действия выключены до приёмки |
-| `internal/protocol` | Формат снимков, событий, единицы, версия и проверки совместимости | Компилируется в нужные программы |
-| `packaging` и `docs` | Шаблоны служб, описание установки, обновления, совместимости и удаления | В составе выпуска и документации |
+| `cmd/pulsar` | Terminal interface, profiles, and system OpenSSH launcher | macOS, Windows, Linux |
+| `cmd/installer` | Self-contained server installer with environment checks and rollback | Linux, invoked from the console or Ansible |
+| `cmd/collector` | Collect metrics and evaluate health independently of viewers | Linux, persistent systemd service |
+| `cmd/exporter` | Read the local summary and stream it over SSH | Linux, runs only during a viewing session |
+| `cmd/recover` | Perform limited recovery under local policy | Linux, separate from the exporter. Actions stay disabled until acceptance checks pass. |
+| `internal/protocol` | Snapshot and event formats, units, version, and compatibility checks | Compiled into the programs that need it |
+| `packaging` and `docs` | Service templates and instructions for setup, upgrades, compatibility, and removal | Release bundle and documentation |
 
-Клиент не импортирует серверные модули управления. Linux-зависимости не должны мешать сборке клиента для других ОС. Общий тестовый набор проверяет чтение потока старым и новым клиентом. Версия протокола указывается отдельно от номера выпуска.
+Keep server control modules out of the client. Linux dependencies must allow client builds for other platforms. Test both old and new clients against shared stream fixtures. Version the protocol independently of the release.
 
-При использовании Ansible параметры конкретного парка серверов и разрешённые действия хранить отдельно от кода Pulsar. Приложения на наблюдаемом сервере не зависят от установки агента.
+When using Ansible, store fleet settings and permitted actions separately from Pulsar’s source code. Applications on the monitored host must run independently of the agent.
 
-## Установка одной командой на самом сервере
+## One-command installation on the server
 
-Обязательный сценарий для Linux с systemd на amd64 и arm64. В консоли нового сервера администратор вставляет одну строку для конкретного выпуска. На хосте не требуются Ansible, исходники, Git, Go или ранее установленный Pulsar. Первая версия рассчитана на наличие стандартных системных утилит, curl, доверенных сертификатов, sha256sum и административных прав. Список поддержанных дистрибутивов фиксировать после испытаний.
+Support Linux systems running systemd on amd64 and arm64. An administrator pastes one release-specific command into a new server’s console. The host needs no Ansible, source checkout, Git, Go, or prior Pulsar installation. The first release assumes standard system utilities, curl, a trusted certificate store, sha256sum, and administrative privileges. List supported distributions only after testing.
 
-### Получение команды
+### Getting the command
 
-- Для каждого выпуска собирать самодостаточные исполняемые установщики для обеих архитектур. Встроить соответствующие программы и шаблоны служб. В подписанный манифест включить версию, платформу, имя файла, размер и SHA-256 каждого установщика.
-- Предусмотреть в клиенте действие «Установить на новый сервер» и команду `pulsar install-command`. Они формируют одну копируемую строку из проверенного манифеста. Предлагать также готовую строку в доверенной инструкции выпуска для установки без клиента. Не требовать ввода административного SSH-ключа в Pulsar. Клиент ничего не запускает на удалённой машине.
-- Строка должна содержать фиксированные адреса HTTPS и ожидаемые суммы обеих сборок. Источник доверия — заранее проверенная подпись манифеста или независимо проверенная инструкция. Загрузка программы и контрольной суммы с одного непроверенного адреса не подтверждает происхождение программы. Не передавать скачанный ответ напрямую интерпретатору.
-- Для публичного выпуска предлагать ссылку на конкретную версию [файла GitHub Releases](https://docs.github.com/en/rest/releases/assets#get-a-release-asset). При использовании закрытого зеркала заранее обеспечить доступ из доверенной сети. В строке и истории консоли не должно быть токенов, паролей и временных подписанных URL. Не открывать новый порт на целевом сервере.
-- Для полностью изолированной сети заранее перенести проверенный установщик и сверить его по доверенному манифесту. Пример команды после доставки — `sudo ./pulsar-installer install`. Без доступа к источнику и без заранее доставленного файла загрузка на чистую машину невозможна.
+- Build self-contained executable installers for both architectures with the appropriate programs and service templates embedded. Include the release version, platform, file name, size, and SHA-256 digest of each installer in the signed manifest.
+- Provide an **Install on a new server** client action and a `pulsar install-command` command. Both produce one copyable line from a verified manifest. Include the same line in trusted release instructions for administrators without a client. Pulsar never asks for an administrative SSH key or runs the command remotely.
+- Pin the HTTPS URLs and expected digests of both builds in the command. Establish trust through a previously verified manifest signature or independently verified instructions. A program and checksum from the same unverified location cannot establish provenance. Never pipe a downloaded response directly into an interpreter.
+- For public releases, link to a specific [GitHub release asset](https://docs.github.com/en/rest/releases/assets#get-a-release-asset). For a private mirror, arrange access through a trusted network first. Keep tokens, passwords, and temporary signed URLs out of commands and shell history. Open no new port on the target server.
+- For an isolated network, transfer the verified installer in advance and check it against the trusted manifest. A proposed command after transfer is `sudo ./pulsar-installer install`. A clean offline host needs a local copy of the installer.
 
-### Что делает одна строка
+### What the command does
 
-1. Определяет Linux и архитектуру, проверяет наличие утилит. Если платформа неизвестна, завершает работу до установки. Загружает выбранный файл во временный закрытый каталог, проверяет ответ HTTPS, размер и SHA-256 до первого выполнения. При ошибке удаляет только собственные временные файлы. Исключить подмену файла между проверкой и запуском с повышенными правами.
-2. Запускает проверенный установщик с административными правами. Допустим штатный запрос sudo. Установщик берёт блокировку, проверяет systemd, место, предыдущую версию, права и конфликты с существующими пользователями и файлами. Не перезаписывает чужие настройки. При отсутствии Docker устанавливает мониторинг хоста без контейнерных показателей, не устанавливает Docker самостоятельно.
-3. Устанавливает комплект и включает автозапуск сборщика по общему порядку ниже. Без внешнего наблюдателя и зарегистрированного ключа локальная установка может завершиться успешно. Отдельно показать «внешние оповещения не настроены», «просмотр не подключён» и «автовосстановление выключено». Не объявлять машину готовой к эксплуатации.
-4. В этом же запуске предлагает зарегистрировать открытый ключ просмотра с подтверждением отпечатка или отложить привязку. Без выбора регистрации не изменять SSH. При регистрации действуют [правила первого подключения](access.md#первое-подключение-без-доверия-к-сети). При ошибке проверки SSH сохранить административный вход и вернуть прежние настройки. Вывести версию, идентификатор узла, состояние служб, отпечаток и открытый ключ хоста для независимой сверки.
-5. Повторный запуск той же версии с теми же параметрами сохраняет конфигурацию, профили доступа и историю. Работающие службы без изменений не перезапускать. Обновление выполняется командой выбранного нового выпуска с проверкой состояния и возвратом к прежнему комплекту при ошибке.
+1. Detect Linux and the CPU architecture. Check required tools and stop on an unknown platform. Download the matching file to a private temporary directory. Verify the HTTPS response, file size, and SHA-256 digest before execution. On failure, remove only temporary files created by this run. Prevent file replacement between verification and privileged execution.
+2. Run the verified installer with administrative privileges. A standard sudo prompt is acceptable. Acquire an installation lock and check systemd, available space, existing versions, permissions, and user or file conflicts. Preserve unrelated settings. If Docker is absent, install host monitoring alone and leave Docker uninstalled.
+3. Install the bundle and enable collector startup as described below. Local installation can succeed before configuring an external monitor or registering a viewing key. Report external alerts, viewing access, and automatic recovery as separate states. A local installation alone does not establish production readiness.
+4. Offer to register a public viewing key after fingerprint confirmation or defer enrollment. Leave SSH untouched if enrollment is skipped. Follow the [first connection procedure](access.md#first-connection). If SSH validation fails, restore previous settings and preserve administrative access. Display the version, host ID, service status, host fingerprint, and host public key for independent verification.
+5. On repeat runs with the same version and options, preserve configuration, authorized access, and history. Leave unchanged running services alone. To upgrade, use the command for the selected release. Check health and restore the previous bundle on failure.
 
-## Общий порядок выпуска и установки через Ansible
+## Release and Ansible deployment
 
-1. Собрать из проверенной ревизии вне рабочей VM клиентские архивы по ОС и архитектуре и серверный установщик для нужной архитектуры Linux. Приложить перечень файлов, контрольные суммы, подпись и описание совместимости. Предлагаемое место публикации — GitHub Releases. Независимую копию проверенного комплекта хранить для аварийного восстановления.
-2. На управляющей машине получить конкретную версию. Проверить подпись стандартным инструментом по заранее доверенному ключу выпуска, сверить суммы и целевую архитектуру. Ключ доверия доставить отдельно от скачанного установщика. При ошибке прекратить установку до изменения хоста. Не выбирать автоматически latest.
-3. Администратор запускает роль Ansible на управляющей машине с отдельным доступом к целевому хосту. До первого административного подключения проверить ключ сервера через консоль провайдера. Передать проверенный установщик по SSH, сверить целостность на месте и вызвать тот же установщик в неинтерактивном режиме с явными параметрами. Не дублировать установочную логику в роли. Серверу не нужны ключи GitHub, Git или Go для установки Pulsar.
-4. Установить файлы версии в принадлежащий администратору каталог `/opt/pulsar/releases/<версия>/`. Настройки хранить в `/etc/pulsar/`, изменяемое состояние в `/var/lib/pulsar/`, локальные сокеты в `/run/pulsar/`. Разделить права на чтение показателей и локальные действия. Настроить пользователя просмотра и фиксированный экспортёр по [правилам SSH](access.md). Не открывать новый сетевой порт.
-5. Проверить конфигурацию SSH до применения и сохранить независимый административный сеанс. Подключить службы systemd, включить автозапуск сборщика, дождаться свежего локального снимка и сигнала внешнему наблюдателю. Отдельно проверить просмотр ограниченным ключом. Убедиться, что повторный запуск роли без изменений не прерывает работу приложений.
-6. На изолированной VM проверить перезагрузку без доступа к GitHub, работу без подключённого клиента и одновременное чтение из двух терминалов. Отдельно принять правила восстановления. До этого исполнитель не меняет состояние служб.
+1. Build client archives for each OS and architecture and a server installer for the target Linux architecture from a reviewed revision outside the production VM. Include a file list, checksums, signature, and compatibility notes. GitHub Releases is the proposed distribution channel. Keep an independent copy of the verified bundle for disaster recovery.
+2. Fetch a specific release on the control machine. Verify its signature with a standard tool and a previously trusted release key obtained separately from the installer. Check digests and target architecture. Stop before changing the host if verification fails. Never select `latest` automatically.
+3. Run the Ansible role from the control machine using separate administrative access. Verify the host key through the provider console before the first administrative connection. Transfer the verified installer over SSH, recheck integrity on the target, and invoke the same installer non-interactively with explicit settings. Keep installation logic in the installer. The server requires no GitHub credentials, Git, or Go.
+4. Install versioned files under the administrator-owned `/opt/pulsar/releases/<version>/`. Keep settings in `/etc/pulsar/`, mutable state in `/var/lib/pulsar/`, and local sockets in `/run/pulsar/`. Separate viewing permissions from local recovery privileges. Configure the viewing account and fixed exporter according to the [SSH requirements](access.md). Open no new network port.
+5. Validate SSH configuration before applying it and keep an independent administrative session open. Register the systemd units, enable collector startup, and wait for a fresh local snapshot and a heartbeat at the external monitor. Check access separately with a restricted viewing key. Confirm that running the unchanged role again leaves applications running.
+6. On an isolated VM, verify reboot without GitHub access, operation without connected clients, and simultaneous viewing from two terminals. Test recovery policies separately. Until those checks pass, the recovery process must leave service state unchanged.
 
-## Клиент и следующие устройства
+## Client installation and additional devices
 
-1. Установить проверенный клиентский выпуск для своей ОС и архитектуры в доверенный каталог исполняемых файлов. Проверить наличие совместимого системного OpenSSH. На машине наблюдателя не нужны Ansible и административные доступы.
-2. При первом запуске пройти [мастер регистрации устройства](access.md#первое-подключение-без-доверия-к-сети). Для следующего компьютера зарегистрировать отдельный открытый ключ. Переустановка серверной части не требуется. Для новой VM выполнить установку из консоли или через роль Ansible и добавить профиль.
-3. Подключение открывает клиент. После проверки ключей SSH запускает экспортёр. Экспортёр читает локальный Unix socket и передаёт снимок и изменения клиенту. Команды управления по этому каналу не принимаются. Закрытие окна завершает сеанс и экспортёр, сбор и внешнее оповещение продолжаются.
+1. Install the verified client for the workstation’s OS and architecture in a trusted executable directory. Check for compatible system OpenSSH. Viewers need neither Ansible nor administrative access.
+2. Complete [device enrollment](access.md#first-connection) on first launch. Register a separate public key for each additional computer. The server installation stays in place. For a new VM, install from the console or run the Ansible role, then add a profile.
+3. The client initiates the connection. After key verification, SSH launches the exporter. It reads a local Unix socket and sends a snapshot and updates to the client. This channel accepts no control commands. Closing the window ends the session and exporter process. Collection and external alerts continue.
 
-## Обновление, откат и удаление
+## Upgrades, rollback, and removal
 
-- [ ] Перед выпуском на staging проверить совместимость текущего и предыдущего клиента с новым агентом и наоборот. При несовместимости подготовить промежуточный выпуск. Не требовать одновременного обновления всех машин.
-- [ ] Обновлять по одному хосту. Новый комплект развернуть рядом с предыдущим, проверить настройки, приостановить автоматические действия, атомарно переключить ссылку `current` и перезапустить только изменённые службы Pulsar. Проверить свежесть снимка, новый SSH-сеанс и уведомления. Возобновить только ранее разрешённые действия.
-- [ ] При сбое вернуть прежнюю ссылку и совместимую конфигурацию, повторить проверки. Если сменился формат состояния, до выпуска испытать обратную совместимость либо подготовить отдельную копию для отката. На сервере не выполнять git pull, сборку и непроверенные установочные скрипты.
-- [ ] Для удаления доступа одного устройства отозвать его ключ и завершить сеансы. Для вывода агента из эксплуатации сначала обеспечить замену оповещений, отключить локальные действия, закрыть просмотр, остановить службы и убрать только принадлежащие Pulsar настройки. Удаление накопленных данных согласовать отдельно.
+- [ ] On staging, test the current and previous clients with the new agent and the reverse combinations. Prepare an intermediate release if necessary. Allow machines to upgrade independently.
+- [ ] Upgrade one host at a time. Stage the new bundle alongside the previous version, check settings, pause automatic actions, atomically switch the `current` symlink, and restart only changed Pulsar services. Verify snapshot freshness, a new SSH session, and notifications. Resume only previously authorized actions.
+- [ ] On failure, restore the previous symlink and compatible configuration, then repeat the checks. If the state format changes, test backward compatibility before release or prepare a separate rollback copy. Never run `git pull`, builds, or unverified installation scripts on the server.
+- [ ] To remove a device, revoke its key and close its sessions. To retire an agent, arrange replacement alerting, disable local actions, close viewing access, stop services, and remove only Pulsar-owned settings. Obtain separate approval before deleting stored data.
 
-## Приёмка установки из консоли
+## Console installation acceptance checks
 
-- [ ] Испытать одну команду на чистых Linux VM обеих архитектур без Ansible, Git, Go и Pulsar. Проверить запуск от root и через sudo, с Docker и без него, открытие первого снимка и автозапуск после перезагрузки.
-- [ ] На тестовых артефактах проверить отказ при неверной подписи манифеста, несовпадении суммы, обрыве загрузки, неподдержанной платформе и нехватке места. Не запускать неподтверждённый файл.
-- [ ] Сверить итог установки через Ansible и консоль при одинаковых параметрах. Проверить повторный запуск, отсутствие новых слушающих портов, сохранение SSH и соседних служб, прерванное обновление и откат.
+- [ ] Test one-command installation on clean Linux VMs of both architectures without Ansible, Git, Go, or Pulsar. Cover root and sudo, Docker present and absent, the first snapshot, and automatic startup after reboot.
+- [ ] Use test artifacts to verify failure on invalid manifest signatures, digest mismatches, interrupted downloads, unsupported platforms, and insufficient disk space. Never run an unverified file.
+- [ ] Compare Ansible and console installations with matching parameters. Test repeat runs, confirm no new listening ports, and verify that SSH and neighboring services remain available. Test interrupted upgrades and rollback.

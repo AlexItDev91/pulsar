@@ -1,45 +1,45 @@
-# План разработки Pulsar
+# Pulsar development roadmap
 
-Один Go-модуль в github.com/AlexItDev91/pulsar. Пакеты клиента и серверных программ распространяются отдельно. Пока все этапы открыты.
+The client and server programs will share one Go module at `github.com/AlexItDev91/pulsar` and ship in separate packages. All milestones are open.
 
 ```text
-Рабочая станция                 Linux
-pulsar ─── SSH ──────────────► exporter ◄── локальный сокет ── collector
-          только просмотр                                      │
-                                             проверки и события ├─► оповещения
-                                                               └─► локальная политика → recover
+Workstation                     Linux server
+pulsar ─── SSH ──────────────► exporter ◄── Unix socket ── collector
+          read-only                                         │
+                                    checks and events ──────┼─► alerts
+                                                            └─► local policy → recover
 ```
 
-Стрелка SSH показывает инициатора соединения. Снимки передаются с сервера на клиент. Протокол просмотра не принимает управляющие команды. Установка клиента не даёт прав администратора. Установка агента не требует изменения приложений.
+The SSH arrow shows which side opens the connection. Snapshots travel from the server to the client. The viewing protocol accepts no control commands. Installing the client grants no administrative privileges. Installing the agent requires no changes to the monitored applications.
 
-## 1. Контракт и прототип терминала
+## 1. Protocol and terminal prototype
 
-- [ ] Зафиксировать версию протокола, идентификаторы хоста, экземпляра и поколения, номера событий, время, единицы и свежесть. Различать отсутствие поддержки, пропуск, отключённую проверку и измеренный ноль.
-- [ ] Создать синтетический поток для навигации и [экранов](monitoring.md). Проверить выбор машины, фильтр проблем, паузу, изменение размера, отсутствие цвета и восстановление терминала после выхода.
-- [ ] Проверить несовместимый формат и ограничения размера. Отклонять неподдерживаемые сообщения без вывода управляющих символов.
+- [ ] Define the protocol version, host and instance IDs, generation IDs, event sequence numbers, timestamps, units, and freshness. Distinguish unsupported metrics, missing samples, disabled checks, and measured zeros.
+- [ ] Build a synthetic stream to test navigation and [terminal views](monitoring.md). Cover server selection, filtering by issue, pausing, resizing, color-free output, and restoring the terminal on exit.
+- [ ] Test incompatible formats and message size limits. Reject unsupported messages without rendering terminal control sequences.
 
-## 2. Сбор и выдача данных
+## 2. Collection and delivery
 
-- [ ] Отделить получение показателей Linux, Docker и прикладных отчётов от вычисления состояния и представления. При отсутствии Docker продолжать мониторинг хоста.
-- [ ] Поддержать общий снимок для нескольких зрителей и изменения с порядковыми номерами. Проверить перезапуск контейнера, смену счётчика, общие тома и пропуск данных при обрыве связи.
-- [ ] Получать от прикладных задач время начала и окончания, результат обхода, возраст старейшего готового задания и число ожидающих. Успешный пустой обход отличать от отсутствия отчёта. Не собирать тела заданий.
-- [ ] Реализовать [ограниченный SSH-доступ](access.md). Провести приёмку на трёх клиентских ОС, проверить регистрацию и отзыв двух устройств независимо друг от друга.
+- [ ] Separate Linux, Docker, and application data collection from health evaluation and presentation. Continue monitoring the host when Docker is absent.
+- [ ] Share one snapshot across viewers and send numbered updates. Test container restarts, counter resets, shared volumes, and gaps after a disconnect.
+- [ ] Collect task start and finish times, poll outcomes, the age of the oldest ready job, and the number of pending jobs. Distinguish an empty successful poll from a missing report. Exclude job payloads.
+- [ ] Implement [restricted SSH access](access.md). Run acceptance checks on all three client platforms. Verify that two devices can be enrolled and revoked independently.
 
-## 3. Проверки и оповещения
+## 3. Checks and alerts
 
-- [ ] Для каждой проверки определить применимые объекты, наблюдаемые факты и условие нарушения. Реализовать независимо выбираемые стратегии с единым контрактом. Тестировать отдельно нарушение, норму и неполные данные.
-- [ ] Разделить проверку живого процесса, готовности зависимостей и фактического прогресса. Настраивать пороги и время удержания на уровне хоста и службы.
-- [ ] Объединять связанные сигналы в инцидент. Включать в уведомление объект, время, наблюдаемое значение, порог, влияние и предпринятые действия. Поддержать подтверждение, ограниченное окно обслуживания и сообщение о восстановлении.
-- [ ] Передавать внешнему наблюдателю периодический сигнал работоспособности. Проверить независимую доставку сообщения при полной потере хоста и недоступности первого канала уведомлений.
+- [ ] Define the applicable subjects, required observations, and violation condition for each check. Implement independently selectable strategies behind a shared interface. Test violations, healthy cases, and incomplete evidence separately.
+- [ ] Evaluate process liveness, dependency readiness, and actual progress separately. Configure thresholds and how long a condition must persist per host and service.
+- [ ] Group related signals into incidents. Include the affected resource, time, observed value, threshold, impact, and actions taken. Support acknowledgments, time-limited maintenance windows, and recovery notices.
+- [ ] Send a periodic heartbeat to an external monitor. Verify independent alert delivery when the entire host goes offline and when the primary notification channel fails.
 
-## 4. Ограниченное восстановление
+## 4. Limited recovery
 
-- [ ] Начать с режима наблюдения без действий. Восстановление завершившихся процессов оставлять штатному диспетчеру служб. Для зависания проверить локальное состояние, доступность зависимостей и режим обслуживания.
-- [ ] Разрешать только заранее заданные операции для конкретных служб. Исключить принудительный перезапуск хранилищ и разовых заданий. Повторно сверять идентификатор экземпляра перед действием.
-- [ ] Сохранять ограничения повторов после перезагрузки. При устаревших фактах, активном выпуске или восстановлении данных запретить вмешательство. После неудачи уведомить оператора.
+- [ ] Start in observation-only mode. Leave exited processes to their service supervisor. For a suspected hang, check local health, dependency availability, and maintenance status.
+- [ ] Allow only predefined actions on specific services. Exclude forced restarts of data stores and one-off jobs. Recheck the instance ID immediately before acting.
+- [ ] Preserve retry limits across reboots. Block intervention when observations are stale or a deployment or data restore is in progress. Notify the operator if recovery fails.
 
-## 5. Установка и приёмка
+## 5. Packaging and acceptance
 
-- [ ] Выпустить проверяемые пакеты и пройти [установку без Ansible и с ним](installation.md). Испытать повторный запуск, отсутствие сети после перезагрузки, обновление и откат.
-- [ ] Сравнить производительность при одинаковой нагрузке без агента, с агентом и с несколькими зрителями. Провести минимум три парных прогона после прогрева и суточный тест роста памяти и диска. Публиковать фактические результаты отдельно от целей.
-- [ ] Сверить полученный поток с исходными измерениями во время нормальной работы и после разрыва. Отдельно измерить поведение при исчерпании буфера. Не скрывать пропуски усреднением.
+- [ ] Produce verifiable packages and test [installation with and without Ansible](installation.md). Cover repeat runs, rebooting offline, upgrades, and rollback.
+- [ ] Compare identical workloads without the agent, with the agent, and with multiple viewers. Run at least three paired trials after warm-up and a 24-hour test for memory and disk growth. Report measurements separately from targets.
+- [ ] Compare the received stream with the original measurements during normal operation and after a disconnect. Measure buffer exhaustion separately. Keep gaps visible when aggregating samples.

@@ -1,10 +1,10 @@
-# Pulsar на рабочей станции. Несколько серверов и доступ к показателям
+# Pulsar client profiles and SSH access
 
-Предлагаемая схема для первой версии. Конфигурация и ключи реальных машин в репозиторий не попадают.
+This document describes the proposed first release. Keep real host configurations and keys out of the repository.
 
-## Что увидит пользователь
+## Selecting a server
 
-Запускать `pulsar` под обычной учётной записью на macOS, Windows и Linux (первая проверяемая система — Ubuntu). Меню строится локально, без попыток входа на все машины. Ниже вымышленные профили.
+Run `pulsar` as a regular user on macOS, Windows, or Linux. Ubuntu will be the first Linux distribution tested. Build the menu locally without attempting to log in to every server. These profiles are fictional.
 
 ```text
 PULSAR     Select server                         READ ONLY
@@ -15,78 +15,78 @@ PULSAR     Select server                         READ ONLY
 ↑↓ Select    Enter Connect    q Quit
 ```
 
-- Нет профилей — предложить мастер первого запуска без сетевого соединения. Один профиль — открыть его автоматически. Несколько — всегда показывать меню, последний использованный можно подсветить. Прямой выбор через `pulsar eu-main` разрешён только по известному идентификатору.
-- Профиль соответствует машине. Несколько Compose-проектов одной VM видны внутри неё. Выбор проекта в интерфейсе сам по себе не ограничивает права просмотра. При необходимости ограничений фильтровать разрешённые проекты на сервере до отправки.
-- На каждом экране показывать локальное имя профиля, окружение, давность данных и состояние соединения. Клавиша s возвращает к списку, закрывает SSH-процесс и очищает снимок. Начинать новый сеанс со свежего снимка. Не примешивать запоздалые ответы другой машины. В первой версии одно активное соединение на окно.
-- При разрыве помечать последние значения как устаревшие. Для программного ключа повторять только сетевые сбои выбранного профиля с паузами 1, 2, 4, 8 и 15 секунд, затем предложить ручной повтор. При отказе аутентификации, смене ключа хоста или несовместимости протокола остановиться сразу. При выходе завершать дочерний процесс и возвращать терминал в исходный режим.
+- **No profiles.** Offer the setup wizard offline. With one profile, connect automatically. With several, always show the menu and optionally highlight the last selection. Accept a shortcut such as `pulsar eu-main` only for a known profile ID.
+- **Scope.** Each profile represents one machine. Show all its Compose projects within that profile. Project selection is a display filter. Enforce any visibility restrictions on the server before sending data.
+- **Switching.** Show the local profile name, environment, data age, and connection status on every screen. Pressing `s` closes the SSH process, clears the snapshot, and returns to the list. Start each session with a fresh snapshot and discard late messages from the previous host. Allow one active connection per window in the first release.
+- **Disconnects.** Mark the last readings as stale. With a software key, retry network failures for the selected profile after 1, 2, 4, 8, and 15 seconds, then offer a manual retry. Stop immediately on authentication failure, a changed host key, or a protocol mismatch. On exit, terminate the child process and restore the terminal.
 
-## Где хранить доступ
+## Local configuration
 
-Клиент кроссплатформенный. Сборщик работает на Linux. Другую клиентскую платформу допускать после проверки OpenSSH, агента, терминала и защиты файлов. Не менять автоматически способ входа для совместимости.
+The collector runs on Linux. Before supporting another client platform, verify OpenSSH, the agent, terminal behavior, and file protection. Never silently change authentication methods for compatibility.
 
-| Клиент | Каталог Pulsar | Защита |
+| Client | Pulsar directory | Protection |
 |---|---|---|
-| macOS | `~/Library/Application Support/Pulsar/` | Владелец — текущий пользователь, каталог 0700, файлы 0600 |
-| Ubuntu и другие Linux | `$XDG_CONFIG_HOME/pulsar/`, по умолчанию `~/.config/pulsar/` | Те же права, только абсолютный базовый путь |
-| Windows | `%LOCALAPPDATA%\Pulsar\` | Локальный каталог без роуминга, проверить владельца и ACL. Запретить доступ посторонним пользователям и группам |
+| macOS | `~/Library/Application Support/Pulsar/` | Current user owns the directory. Use mode `0700` for directories and `0600` for files. |
+| Ubuntu and other Linux distributions | `$XDG_CONFIG_HOME/pulsar/`, defaulting to `~/.config/pulsar/` | Same permissions as macOS. Require an absolute base path. |
+| Windows | `%LOCALAPPDATA%\Pulsar\` | Use a local, non-roaming directory. Verify ownership and access control lists (ACLs). Exclude unrelated users and groups. |
 
-Внутри каталога только настройки и открытые данные. Защищать их от подмены так же важно, как ограничить чтение. Не синхронизировать каталог между устройствами. При небезопасных правах или перенаправлении файлов за пределы каталога останавливать настройку. Писать изменения атомарно, не оставлять активный профиль после частичной записи.
+Store only settings and public key material here. Protect files from tampering and unauthorized reads. Do not sync the directory across devices. Stop setup if permissions are unsafe or a path redirects outside the directory. Write updates atomically so an interrupted write cannot activate an incomplete profile.
 
-| Файл | Содержимое |
+| File | Contents |
 |---|---|
-| servers.json | Идентификатор профиля, подпись, окружение, адрес, порт и ожидаемый идентификатор машины |
-| known_hosts | Проверенный **открытый ключ сервера** под отдельным именем профиля. Позволяет клиенту узнать сервер |
-| `identities/<профиль>.pub` | **Открытый ключ оператора**. Его копия разрешена администратором на сервере для pulsar-view |
+| `servers.json` | Profile ID, label, environment, address, port, and expected host ID |
+| `known_hosts` | The verified **server public key** under a distinct profile alias. The client uses it to identify the server. |
+| `identities/<profile>.pub` | The **operator’s public key**. An administrator authorizes a copy on the server for `pulsar-view`. |
 
-### Где закрытый ключ
+### Private keys
 
-Отдельная пара для каждого сочетания оператор, устройство и сервер. Для рабочих серверов предпочтителен совместимый аппаратный ключ FIDO2 с подтверждением присутствия. В этом режиме секрет остаётся в устройстве. Локальный файл OpenSSH может содержать идентификатор ключа, без устройства он недостаточен. Проверить поддержку конкретной связки OpenSSH, агента и токена, включая подтверждение при переподключении. Если требуется аппаратный ключ, несовместимая платформа не получает программный обход.
+Use a distinct key pair for each operator, device, and server combination. For production, prefer a compatible FIDO2 security key that requires user presence. The secret stays on the device. A local OpenSSH file may contain a key handle that is insufficient without the device. Test the exact combination of OpenSSH, agent, and token, including confirmation on reconnect. When policy requires hardware, block access from incompatible platforms.
 
-Программный вариант выбирают явно. Закрытый ключ Ed25519 хранить зашифрованным отдельной парольной фразой в пользовательском каталоге .ssh вне Pulsar. На Unix установить 0600, на Windows ограничить ACL владельцем и доверенными системными службами. Разблокировку выполняет оператор через штатные средства OpenSSH. Агент получает возможность подписи. Проверять время жизни и сохранение ключа после выхода и перезагрузки на каждой платформе. Не предполагать, что Windows автоматически очищает агент при выходе. Не обещать временное хранение без проверки.
+Software keys require an explicit choice. Encrypt the Ed25519 private key with a dedicated passphrase and keep it in the user’s `.ssh` directory outside Pulsar. Use mode `0600` on Unix. On Windows, restrict the ACL to the owner and trusted system services. The operator unlocks the key with OpenSSH tools so the agent can sign requests. Test key lifetime and persistence across logout and reboot on every platform. Do not assume Windows clears the agent on logout or promise temporary storage without verification.
 
-Клиент не читает закрытый ключ, не сохраняет парольную фразу и не реализует собственную криптографию. Не использовать ключи администратора, GitHub или деплоя. Для изоляции ключей просмотра предпочтительны выделенный агент или отдельный пользователь ОС. IdentitiesOnly ограничивает выбор ключа штатным ssh. Оно не изолирует вредоносный процесс с правами того же пользователя от доступного агента. Включить шифрование диска и блокировку экрана, проверять происхождение бинарника. Срок жизни ключа в агенте не завершает активный сеанс.
+The client uses system OpenSSH and never reads a private key, stores a passphrase, or implements custom cryptography. Keep administrative, GitHub, and deployment keys separate. Prefer a dedicated agent or OS account for viewing. `IdentitiesOnly` limits which keys OpenSSH offers. Another process running as the same user may still request signatures from an accessible agent. Enable disk encryption and screen locking, and verify the binary’s origin. Agent key expiry does not end an active session.
 
-## Первое подключение без доверия к сети
+## First connection
 
-Предлагаемые команды ещё не реализованы. При первом запуске открыть тот же мастер, что и при `pulsar server add`. Мастер можно прервать без подключения. Профиль становится доступен для автоматического входа только после успешной проверки.
+The proposed commands are not implemented yet. First launch opens the same wizard as `pulsar server add`. Allow cancellation before connecting. Enable automatic login only after verification succeeds.
 
-1. **Подготовить сервер отдельно.** Администратор через доверенную консоль провайдера или уже проверенную систему развёртывания устанавливает экспортёр и ограничения pulsar-view. Не открывать новый порт. Не расширять доступ к административному SSH ради мониторинга. Если SSH доступен только через частную сеть, сначала подключить устройство к ней.
-2. **Зарегистрировать устройство.** Оператор создаёт отдельную пару штатными средствами вне приложения. Мастер предлагает выбрать открытый ключ по отпечатку из выделенного агента. Если агент пуст, показать инструкцию и остановиться. Не просить вставить закрытый ключ или пароль. Показать выбранный открытый ключ и SHA256-отпечаток. Администратор сверяет отпечаток с владельцем по доверенному каналу и разрешает этот открытый ключ только для просмотра на выбранной машине.
-3. **Установить доверие к серверу.** В мастере указать название, адрес, порт, окружение и идентификатор узла. Вставить открытый ключ хоста из доверенной консоли или проверенного реестра инфраструктуры. Показать его SHA256-отпечаток для сверки с этой консолью. Ключ, полученный только от впервые встреченного сетевого адреса, недостаточен. Не предлагать кнопку принятия неизвестного ключа. Не использовать общий секрет для регистрации и не пересылать административные данные через Pulsar.
-4. **Проверить и сохранить.** Использовать временный защищённый набор публичных параметров, проверить сервер до аутентификации оператора, открыть только поток метрик, сверить версию протокола и идентификатор узла. После успеха сохранить профиль. При ошибке не подменять действующие настройки. Повторный запуск мастера с тем же именем не заменяет доверенный ключ. Замена требует отдельной процедуры ротации.
-5. **Следующие запуски.** Выбирать зарегистрированный профиль. Для аппаратного режима не повторять запросы физического подтверждения в фоне. При разрыве запросить явное действие оператора. При блокировке устройства или выходе из приложения закрывать сеанс. После сна заново проверять соединение и свежесть снимка.
+1. **Prepare the server independently.** An administrator installs the exporter and restricts `pulsar-view` through a trusted provider console or an established deployment system. Keep existing SSH access boundaries and open no new port. If SSH requires a private network, connect the device to it first.
+2. **Enroll the device.** The operator generates a dedicated key pair outside Pulsar using standard tools. The wizard lists public keys from the dedicated agent by fingerprint. If the agent is empty, show instructions and stop. Never request a private key or password. Display the selected public key and its SHA-256 fingerprint. The administrator verifies the fingerprint with the owner over a trusted channel and grants that key read-only access on the selected host.
+3. **Verify the server.** Enter the label, address, port, environment, and host ID. Paste the host public key from a trusted console or verified inventory. Display its SHA-256 fingerprint for comparison with the console. A key obtained solely from the new network address is insufficient. Offer no option to accept an unknown key. Avoid shared enrollment secrets and keep administrative credentials out of Pulsar.
+4. **Test and save.** Use protected temporary files for the public settings. Verify the host before authenticating the operator. Open only the metrics stream and check the protocol version and host ID. Save the profile on success. Preserve existing settings on failure. Reusing a profile name must never replace a trusted key. Use the separate rotation procedure.
+5. **Reconnect.** Select an enrolled profile. Hardware confirmation requires explicit operator action after disconnects. Never prompt repeatedly in the background. Close the session when the device locks or the client exits. After sleep, recheck the connection and snapshot freshness.
 
-Перехват трафика сам по себе не даёт закрытый ключ или повторно используемый пароль. При подмене IP или DNS клиент откажется работать с другим ключом хоста. Это не защищает от подмены исходного доверенного реестра, компрометации самого компьютера, хоста или его закрытого ключа. Пассивному наблюдателю могут быть видны адреса, время и объём обмена. При сомнении в целостности одного из концов прекратить доступ и провести отзыв с независимого устройства.
+Capturing SSH traffic alone does not reveal the private key or a reusable password. If DNS or IP redirection leads to a different host key, the client refuses the connection. This protection depends on the integrity of the original trust source, both endpoints, and the host private key. Observers may still see addresses, timing, and traffic volume. If either endpoint may be compromised, suspend access and revoke credentials from an independent device.
 
-## Как устанавливается соединение
+## Connection requirements
 
-1. Администратор через доверенную консоль или процедуру установки получает открытый ключ хоста и независимо сверяет его отпечаток. Закрепляет ключ в локальном списке доверия. При замене VM сначала проверяет новый отпечаток вне нового SSH-соединения. Не принимать незнакомый ключ автоматически.
-2. Клиент проверяет владельца и права конфигурации, уникальность профилей, допустимый DNS-адрес или IP, порт и короткий идентификатор из строчных латинских букв, цифр и дефиса с буквой в начале. Не принимать произвольные параметры SSH, пути, команды, вложенные конфигурации и поля с секретами. Не загружать профили из каталога проекта.
-3. Запускать доверенный системный OpenSSH по проверенному абсолютному пути через аргументы процесса без shell. Для macOS и Ubuntu обычно /usr/bin/ssh, для Windows — системный OpenSSH в System32. Не искать программу в текущей папке. Проверять поддержку обязательных параметров до обращения к серверу. Для собственного фиксированного профиля использовать -F none, -T, BatchMode=yes, PreferredAuthentications=publickey, IdentitiesOnly=yes и IdentityFile с абсолютным путём к выбранному .pub. Задать StrictHostKeyChecking=yes, HostKeyAlias по идентификатору профиля, отдельный UserKnownHostsFile, GlobalKnownHostsFile=none и UpdateHostKeys=no. Проверить, что на машине разрешён такой отдельный список доверия. Если обязательна системная политика, согласовать её с администратором до установки.
-4. Исключить пересылку агента, X11, пробросы и повторное использование чужой SSH-сессии. Использовать ForwardAgent=no, ForwardX11=no, ClearAllForwardings=yes, ControlPath=none. Задать ограниченное время подключения и обнаружения разрыва. Клиент не передаёт удалённую команду и закрывает свой поток ввода в SSH. Клавиатуру обрабатывает локальная консоль.
-5. На сервере ограничить пользователя pulsar-view через Match User в sshd. Только publickey, ForceCommand с абсолютным путём к фиксированному экспортёру, DisableForwarding yes, PermitTTY no, PermitUserRC no. Пользователь не может изменять экспортёр, ключи доступа и правила. Нет sudo, членства в docker, доступа к секретам, журналам приложений или сокету управления. Экспортёр не интерпретирует SSH_ORIGINAL_COMMAND и не принимает действий клиента. Проверить политику до применения, сохраняя независимый административный доступ.
-6. Экспортёр читает разрешённую сводку из локального Unix socket и передаёт версионированный поток через stdout SSH. Публичный порт Pulsar не нужен. Новый зритель читает общий снимок. Для медленного клиента ограничить очередь и время ожидания. При отставании сообщить о разрыве и начать с нового снимка. Консоль не является долговременным архивом с подтверждением доставки.
-7. Проверить версию, идентификатор ожидаемого хоста, последовательность, размер и типы сообщений. Считать имена и сообщения сервера недоверенным текстом. Отбрасывать управляющие последовательности терминала, ограничить длину строк и объём снимка. Не выводить сырой stderr прямо в TUI. В поток не включать окружение процессов, аргументы команд, содержимое запросов, токены и необработанные логи.
+1. Obtain the host public key through a trusted console or installation process. Independently verify its fingerprint and pin the key locally. After replacing a VM, verify the new fingerprint outside the new SSH session. Never accept unknown keys automatically.
+2. Validate ownership and permissions, unique profiles, a valid DNS name or IP address, port, and short profile ID. Require a lowercase ASCII letter first and allow only lowercase ASCII letters, digits, and hyphens. Reject arbitrary SSH options, paths, commands, nested configuration, and secret fields. Never load profiles from a project directory.
+3. Launch trusted system OpenSSH directly with an argument list and a verified absolute path. Typical locations are `/usr/bin/ssh` on macOS and Ubuntu and system OpenSSH under `System32` on Windows. Do not invoke a shell or search the current directory. Check required options before contacting the server. Use `-F none`, `-T`, `BatchMode=yes`, `PreferredAuthentications=publickey`, `IdentitiesOnly=yes`, and an absolute `IdentityFile` path to the selected `.pub` file. Set `StrictHostKeyChecking=yes`, a profile-specific `HostKeyAlias`, a dedicated `UserKnownHostsFile`, `GlobalKnownHostsFile=none`, and `UpdateHostKeys=no`. Confirm that local policy permits this trust store. Resolve mandatory system policy requirements with the administrator before installation.
+4. Disable forwarding and session reuse with `ForwardAgent=no`, `ForwardX11=no`, `ClearAllForwardings=yes`, and `ControlPath=none`. Bound connection and disconnect detection times. Send no remote command and close the client’s input stream to SSH. Handle keystrokes locally.
+5. Use an sshd `Match User` block for `pulsar-view`. Require `publickey` authentication, `ForceCommand` with the fixed exporter’s absolute path, `DisableForwarding yes`, `PermitTTY no`, and `PermitUserRC no`. The user cannot modify the exporter, authorized keys, or policies. Grant no sudo privileges, Docker group membership, or access to secrets, application logs, or the control socket. The exporter ignores `SSH_ORIGINAL_COMMAND` and accepts no client actions. Validate the policy before applying it and retain independent administrative access.
+6. Read the permitted summary from a local Unix socket and send a versioned stream over SSH stdout. Pulsar requires no public port. Each viewer starts with a shared snapshot. Bound the queue and wait time for slow clients. Report gaps and resume with a fresh snapshot. The console provides live viewing without durable delivery acknowledgments.
+7. Validate the version, expected host ID, sequence, message sizes, and types. Treat server names and messages as untrusted text. Strip terminal control sequences and bound line length and snapshot size. Keep raw stderr out of the TUI. Exclude process environments, command arguments, request contents, tokens, and raw logs from the stream.
 
-Настройки сверять с [клиентом OpenSSH](https://man.openbsd.org/ssh), [ssh_config](https://man.openbsd.org/ssh_config), [sshd_config](https://man.openbsd.org/sshd_config) и [ssh-add](https://man.openbsd.org/ssh-add) на версиях целевых систем.
+Check the target versions of the [OpenSSH client](https://man.openbsd.org/ssh), [ssh_config](https://man.openbsd.org/ssh_config), [sshd_config](https://man.openbsd.org/sshd_config), and [ssh-add](https://man.openbsd.org/ssh-add).
 
-Источники по хранению ключей — [OpenSSH и FIDO](https://man.openbsd.org/ssh-keygen), [Windows OpenSSH](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_keymanagement), [первичная проверка хоста](https://man.openbsd.org/ssh-keyscan).
+Key management references include [OpenSSH and FIDO](https://man.openbsd.org/ssh-keygen), [Windows OpenSSH](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_keymanagement), and [initial host verification](https://man.openbsd.org/ssh-keyscan).
 
-## Разделение полномочий
+## Privilege separation
 
-Сборщик, экспортёр, локальный исполнитель восстановления и клиент работают раздельно. Клиент получает только данные. Исполнитель работает на сервере по локальной политике даже при выключенном Mac. Сетевой поток не может инициировать перезапуск, менять пороги, отключать тревоги или запускать деплой. Экспортёр не получает доступа к Docker даже через монтирование сокета только для чтения. Ограничить количество соединений и расходы на один поток. Падение экспортёра не должно затрагивать сбор, внешние оповещения и приложения.
+Run the collector, exporter, local recovery process, and client separately. The client only receives data. Recovery runs under local server policy even when the workstation is off. The network stream cannot trigger restarts, change thresholds, silence alerts, or deploy software. Keep the Docker socket away from the exporter, including read-only mounts. Limit connections and resource use per stream. Exporter failure must leave collection, external alerts, and applications running.
 
-## Потеря устройства и ротация
+## Device loss and key rotation
 
-- Вести список открытых ключей по отпечатку, владельцу, устройству и серверу. Фиксировать успешный вход, отказ, открытие и закрытие потока без записи содержимого.
-- При потере устройства с независимого административного устройства убрать соответствующие разрешения на всех серверах и из источника конфигурации Ansible. Завершить активные сеансы потерянного устройства. Если однозначная привязка невозможна, закрыть все сеансы просмотра затронутой учётной записи. Проверить недоступные машины до возврата в рабочую сеть. Сверить журнал и прочие доступы потерянного устройства.
-- При плановой смене ключа добавить новый открытый ключ, проверить чтение, отозвать старый, завершить прежние сеансы. При смене ключа сервера отдельно обновить проверенную привязку хоста. Переустановка Pulsar не меняет доверие автоматически.
+- Track public keys by fingerprint, owner, device, and server. Log authentication successes and failures and stream openings and closures without recording stream contents.
+- If a device is lost, use an independent administrative device to revoke its access on every server and in the Ansible configuration source. Terminate its active sessions. If attribution is uncertain, close all viewing sessions for the affected account. Check offline hosts before returning them to the production network. Review logs and other access held by the device.
+- For planned rotation, authorize the new public key, confirm viewing works, revoke the old key, and close previous sessions. Update the verified host pin separately when rotating a host key. Reinstalling Pulsar never changes trust automatically.
 
-## Приёмка до допуска к рабочим показателям
+## Acceptance checks before using production metrics
 
-- [ ] Повторить приёмку на macOS, Ubuntu и Windows под обычным пользователем. Проверить чистую установку, права и пути с пробелами, незавершённое добавление, перезагрузку ОС, доступность агента и поведение токена. В отчёте указать версии, поддержанные режимы и ограничения.
-- [ ] На тестовых данных подтвердить отказ при неверном ключе хоста до запроса подписи, подмене локального профиля с нарушением прав и отсутствии обязательной функции клиента. Проверить отсутствие секретов в каталоге, диагностике и резервных копиях конфигурации Pulsar.
-- [ ] Проверить меню с нулём, одним и несколькими профилями, выбор без фоновых входов, смену сервера, выход, сон ноутбука и восстановление сети. Подтвердить отсутствие смешения потоков.
-- [ ] На тестовых ключах в изолированном окружении проверить доступ по разрешённому ключу, отсутствие агента, истечение доступа, отзыв и замену хоста. Отказ не должен вести к запросу пароля или выбору другого ключа.
-- [ ] Сверить фактические параметры клиента и сервера для учётной записи просмотра. Убедиться, что разрешён только поток показателей, а исполнитель восстановления недоступен. Проверить доступность административного входа отдельно.
-- [ ] На фикстурах проверить корректный, неполный, слишком большой и несовместимый отчёт, безопасный вывод текста и отсутствие секретов. Сравнить потребление ресурсов с одним и несколькими зрителями, медленным клиентом и без подключения.
+- [ ] Test macOS, Ubuntu, and Windows as a regular user. Cover clean installation, permissions, paths with spaces, interrupted enrollment, reboot, agent availability, and token behavior. Record versions, supported modes, and limitations.
+- [ ] With test data, confirm rejection of a wrong host key before requesting a signature, a modified profile with unsafe permissions, and a client missing a required feature. Verify that configuration, diagnostics, and configuration backups contain no secrets.
+- [ ] Test zero, one, and multiple profiles, selection without background logins, switching, exit, sleep, and network recovery. Ensure streams never mix.
+- [ ] In isolation with test keys, verify authorized access, missing agents, expired credentials, revocation, and host replacement. Failure must never trigger a password prompt or selection of another key.
+- [ ] Check effective client and server settings for the viewing account. Verify that only the metrics stream is available and the recovery process is inaccessible. Check administrative access separately.
+- [ ] Use fixtures for valid, incomplete, oversized, and incompatible reports. Verify safe text rendering and secret exclusion. Compare resource use with one viewer, multiple viewers, a slow client, and no connection.

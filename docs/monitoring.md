@@ -1,6 +1,6 @@
-# Терминал и показатели Pulsar
+# Pulsar terminal and metrics
 
-Проект экрана для терминала с поддержкой Unicode. Значения вымышлены.
+Proposed layout for a Unicode terminal. All readings are fictional.
 
 ```text
  ██████▖  ██   ██  ██       ▟█████▌   ▟███▙   ██████▖
@@ -21,41 +21,60 @@
  ↑↓ select   Enter open   h host   s servers   q quit
 ```
 
-На широком экране показывать крупный логотип с переходом от бирюзового к фиолетовому. В небольшом окне оставить компактное название. Текст и знаки состояния должны оставаться читаемыми без цвета.
+Use a large turquoise-to-purple wordmark on wide screens and a compact title in smaller windows. Keep text and status symbols legible without color.
 
-## Экран сервера и каждого Docker-контейнера
+## Host and Docker container views
 
-При запуске показывать сводку хоста над списком проектов. Клавиша h открывает подробности хоста. Стрелки выбирают строку, Enter открывает проект и затем конкретный экземпляр контейнера, b возвращает назад, пробел приостанавливает только экран, q завершает просмотр. Обеспечить общий список всех контейнеров, включая экземпляры вне Compose, остановленные и перезапускающиеся. Показывать проект, службу и идентификатор экземпляра. Выбор сохранять при изменении порядка строк.
+Show the host summary above the project list on startup. Press `h` for host details. Use the arrow keys to select a row and Enter to open a project, then a container instance. Press `b` to go back, Space to pause the display while collection continues, and `q` to quit.
 
-| Ресурс | Сервер | Каждый контейнер |
+Provide an all-containers view that includes standalone containers, stopped instances, and containers that are restarting. Show the project, service, and instance ID. Keep the same instance selected when rows reorder.
+
+| Resource | Host | Container |
 |---|---|---|
-| CPU | Загрузка суммарно и по vCPU, user, system, idle, iowait, steal, load average за 1/5/15 минут, ожидание CPU | Потребление в ядрах, доля мощности хоста и установленной квоты, время ограничения CPU, число процессов |
-| RAM | Всего, доступно, занято по формуле total − available, кэш отдельно, swap и обмен со swap, ожидание памяти | Текущая память cgroup и лимит, анонимная память, файловый кэш, swap, давление памяти, OOM. RSS обозначать отдельно |
-| Место | По каждой файловой системе занято, доступно, доля заполнения, inode, рост и прогноз | Записываемый слой и подключённые тома отдельно, квота при наличии. Общий том учитывать один раз, показывать всех пользователей |
-| Дисковый I/O | Для каждого устройства чтение и запись в MiB/s и IOPS, задержка операций, очередь, доля времени активности | Чтение и запись в MiB/s и IOPS по устройствам, ожидание I/O. Общую задержку устройства не приписывать контейнеру |
-| Сеть | По внешним интерфейсам RX и TX в Mb/s, пакеты в секунду, ошибки, потери, накопленные байты с указанием периода | RX и TX в сетевом пространстве контейнера, интерфейс, пакеты, ошибки, потери и байты. Общие сети host или совместное пространство помечать как общие |
+| CPU | Overall and per-vCPU utilization, user, system, idle, I/O wait, steal time, 1/5/15-minute load averages, CPU pressure | Cores used, share of host capacity and configured quota, throttled time, process count |
+| Memory | Total, available, used (total minus available), cache shown separately, swap usage, swap activity, memory pressure | Current cgroup usage and limit, anonymous memory, file cache, swap, memory pressure, and out-of-memory events. Label RSS separately. |
+| Storage | Used and available space, usage percentage, inode consumption, growth, and forecast per filesystem | Writable layer and mounted volumes separately, quotas where available. Count a shared volume once and list every consumer. |
+| Disk I/O | Read and write rates in MiB/s and IOPS, latency, queue depth, and busy time per device | Read and write rates in MiB/s and IOPS per device, plus I/O pressure. Keep device-wide latency at the host level. |
+| Network | RX and TX in Mb/s, packets per second, errors, drops, and cumulative bytes with the measurement period per external interface | RX and TX by interface in the container’s network namespace, packets, errors, drops, and bytes. Mark host networking and shared namespaces as shared. |
 
-Источники — счётчики Linux, [cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html), [PSI](https://docs.kernel.org/accounting/psi.html) и [статистика Docker](https://docs.docker.com/reference/cli/docker/container/stats/). Для PSI указывать ресурс, тип some/full и окно. Скорости вычислять по разнице счётчиков за фактическое монотонное время. При первом замере и сбросе показывать ожидание нового интервала. При отсутствии поддержки ставить N/A, при потере источника unknown. Отсутствие квоты обозначать явно. Не суммировать мосты, veth и внешние интерфейсы. Разделять внешний трафик и внутренний обмен. При невозможности разделения обозначать общий трафик. Размеры слоёв и томов брать из доступного учёта или отдельных редких измерений с отметкой времени. Посекундный обход файлов запрещён.
+Use Linux counters, [cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.html), [Pressure Stall Information (PSI)](https://docs.kernel.org/accounting/psi.html), and [Docker statistics](https://docs.docker.com/reference/cli/docker/container/stats/). For PSI, show the resource, scope (`some` or `full`), and time window.
 
-Оформление — цветные шкалы заполнения, столбики ▁▂▃▄▅▆▇█ за последние 30 секунд и точное число с единицей рядом. Указывать окно и масштаб, оставлять пробелы в истории при потере данных. Бирюзовый и фиолетовый различают вход и выход, зелёный, янтарный и красный отражают состояние с обязательным знаком и текстом. Поддержать NO_COLOR, ASCII, изменение размера и узкое окно 80×24. При нехватке места открывать подробности по клавише. Обновлять только изменившиеся строки, при выходе восстанавливать курсор и режим ввода.
+- Compute rates from counter deltas divided by elapsed monotonic time. On the first sample or after a reset, show that the next interval is pending.
+- Use `N/A` for unsupported metrics and `unknown` when a source becomes unavailable. Indicate missing quotas explicitly.
+- Avoid double counting across bridges, virtual Ethernet pairs, and external interfaces. Separate external traffic from internal transfers. Label combined traffic when separation is impossible.
+- Use available storage accounting or infrequent, timestamped measurements for layer and volume sizes. Never walk the filesystem every second.
 
-## Влияние мониторинга на сервер и полнота данных
+Display colored utilization bars and 30-second sparklines using ▁▂▃▄▅▆▇█ with exact values and units alongside. Label the time window and scale. Leave gaps where data is missing. Use turquoise and purple to distinguish input and output. Pair green, amber, and red states with symbols and text. Support `NO_COLOR`, ASCII, resizing, and 80×24 terminals. Offer details by keystroke when space is limited. Redraw only changed lines and restore the cursor and input mode on exit.
 
-Критерий допуска — одновременно сохранить полноту наблюдений и уложиться в бюджет нагрузки. Предварительные цели для испытательного хоста с шестью окружениями, 4 vCPU и 8 GiB памяти.
+## Resource budget and data completeness
 
-| Что измеряем | Цель в штатном режиме |
+Acceptance requires both complete observations and low overhead. These are preliminary targets for a test host with six environments, 4 vCPUs, and 8 GiB of RAM. Measurements are pending.
+
+| Measurement | Target during normal operation |
 |---|---|
-| CPU фоновых компонентов мониторинга | В среднем до 1% одного vCPU за 15 минут, то есть 9 CPU-секунд за 900 секунд |
-| Память фоновых компонентов | До 64 MiB суммарного пикового RSS, включая буферы передачи |
-| Влияние на сайты при одинаковом потоке запросов | Рост p95 HTTP и времени доставки сообщений до 1%, без дополнительных ошибок и пропущенных заданий |
-| Полнота | Все ожидаемые источники и поля учтены, ноль потерянных и дважды учтённых наблюдений в испытаниях в пределах рассчитанного буфера |
+| Background monitoring CPU | Average at most 1% of one vCPU over 15 minutes, equivalent to 9 CPU-seconds per 900 seconds |
+| Background memory | Combined peak RSS of at most 64 MiB, including delivery buffers |
+| Application impact at the same request rate | At most 1% increase in p95 HTTP latency and message delivery time, without additional errors or missed jobs |
+| Completeness | Account for every expected source and field. Lose or double-count zero observations in tests within the designed buffer capacity. |
 
-Измерять также p99, пропускную способность, диск, сетевой трафик и расходы внутри Docker, приложений и БД. Низкий расход CPU самого агента недостаточен. При открытой консоли измерять её ресурсы отдельно и сохранять тот же критерий влияния на сайты. Во время аварий приоритет у рабочих запросов и доставки тревог. Превышение бюджета показывать оператору.
+Also measure p99 latency, throughput, disk and network traffic, and work induced in Docker, applications, and databases. Agent CPU usage alone cannot capture total overhead. Measure open terminals separately while applying the same application impact target. During incidents, prioritize application requests and alert delivery. Notify the operator when the budget is exceeded.
 
-**Сбор один раз для всех потребителей.** Читать числовые счётчики ОС и cgroup каждую секунду. Использовать поток событий Docker для старта, выхода и смены состояния. При старте и разрыве связи сверять состав, отмечать непроверяемый интервал. Состояние приложений проверять раз в 10 секунд, распределяя запросы по интервалу. Использовать уже полученный результат проверки, если совпадают смысл и срок свежести. Не запускать shell, docker exec или отдельную команду на каждый замер. Не обходить таблицы, каталоги и логи целиком. Получать итоги фоновых задач от самих обработчиков без ожидания сети в рабочем запросе.
+### Collect once for all consumers
 
-**Передача.** Для каждой метрики определить источник, единицу, точность, период и срок свежести. Полнота означает сохранение всех замеров с этой точностью и всех полученных событий. Сырые запросы, содержимое заданий, секреты и персональные данные в этот набор не входят. На сервере экспортёр получает общий поток через Unix socket и передаёт его клиенту по SSH. При открытии получает полный снимок с номером последовательности, затем изменения и отметки успешного измерения неизменившихся величин. Передавать также удаление объектов, сброс счётчика, перезапуск источника и переход в unknown. Закрытая консоль не потребляет ресурсы на отрисовку. Внешней службе оповещений передавать только сигналы доступности и инциденты.
+Read numeric OS and cgroup counters every second. Use Docker events for starts, exits, and state changes. Reconcile the full inventory on startup and after reconnecting. Mark intervals that cannot be verified. Check applications every 10 seconds, spreading requests across the interval. Reuse an existing check result when its meaning and freshness match. Avoid spawning a shell, `docker exec`, or a separate command per sample. Avoid full scans of tables, directories, or logs. Have workers report their own outcomes without making application requests wait for the monitoring network.
 
-**Разрывы связи.** Для отдельного архивного подписчика, если его подключат, вести последовательность по источнику и поколению, подтверждать непрерывный диапазон после сохранения. Отправлять изменения пакетами раз в секунду, тревоги сразу по независимому каналу. Повторять неподтверждённое с устранением дублей. Ограничить память и очередь на диске. Размер считать по измеренному пиковому потоку байтов и согласованной длительности отключения. Медленный клиент не блокирует сбор. После исчерпания буфера явно сообщать диапазон потери и передавать свежий снимок. Снимок восстанавливает текущее состояние, пропущенные события остаются пробелом. После аварийного выключения отмечать разрыв с последней подтверждённой позиции. Не разрешать автоматическое вмешательство по неполным данным.
+### Delivery
 
-**История.** Сохранять минутные агрегаты за 7 дней с ограничением размера, включая минимум, максимум, количество замеров и пропуски. Это отдельное представление для истории. До подтверждения доставки нельзя заменять исходные отсчёты средними. Долгосрочный архив всех секундных значений и внешний получатель полного потока пока не согласованы.
+Define a source, unit, precision, interval, and freshness limit for each metric. Preserve every sample at that precision and every received event. Exclude raw requests, job payloads, secrets, and personal data.
+
+The exporter reads a shared stream from a Unix socket and sends it to the client over SSH. Start each session with a numbered snapshot. Follow it with changes and confirmation that unchanged values were measured successfully. Report object removal, counter resets, source restarts, and transitions to `unknown`. Stop rendering when the console closes. Send only availability signals and incidents to the external alerting service.
+
+### Disconnections
+
+If a dedicated archival subscriber is added, track sequence numbers per source and generation. Acknowledge contiguous ranges after storage. Batch updates once per second and send urgent alerts immediately through an independent channel. Retry unacknowledged items and deduplicate them. Bound memory and disk queues using the measured peak byte rate and agreed offline duration.
+
+Slow clients must never block collection. On buffer exhaustion, report the missing range and send a fresh snapshot. The snapshot restores current state while missed events remain visible as a gap. After abrupt shutdown, mark the gap from the last acknowledged position. Block automatic intervention based on incomplete data.
+
+### History
+
+Keep size-limited one-minute aggregates for seven days, including minima, maxima, sample counts, and gaps. Use these aggregates for historical views. Preserve original samples until delivery is acknowledged where acknowledgments apply. Long-term storage of every one-second reading and an external destination for the full stream remain open decisions.
