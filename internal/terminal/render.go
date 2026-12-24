@@ -7,6 +7,7 @@ import (
 	"math"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -137,6 +138,39 @@ func (c canvas) gauge(y int, label string, n, limit p.Metric, col int32) {
 	}
 	c.put(32, y, col, desc)
 }
+
+// Profile IDs and environments are validated single-cell ASCII labels.
+func fitProfile(profile string, width int, ascii bool) string {
+	if len(profile) <= width {
+		return profile
+	}
+	marker := "…"
+	if ascii {
+		marker = "..."
+	}
+	markerWidth := utf8.RuneCountInString(marker)
+	shorten := func(label string, n int) string {
+		if len(label) <= n {
+			return label
+		}
+		if n <= markerWidth {
+			return strings.Repeat(".", max(n, 0))
+		}
+		return label[:n-markerWidth] + marker
+	}
+	const sep = " / "
+	id, env, ok := strings.Cut(profile, sep)
+	room := width - len(sep)
+	if !ok || room < 2*(markerWidth+1) {
+		return shorten(profile, width)
+	}
+	idWidth := room - len(env)
+	if idWidth <= markerWidth {
+		idWidth = min(len(id), room/2)
+	}
+	return shorten(id, idWidth) + sep + shorten(env, room-idWidth)
+}
+
 func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	w, h := s.Size()
 	c := canvas{s, w, h, d.Mono, d.ASCII, make([]bool, w*h)}
@@ -166,24 +200,40 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		d = d.paused
 		state = "PAUSED"
 	}
+	const margin = 2
+	const compactLogo = "PULSAR"
+	logoWidth := len(compactLogo)
 	y := 1
 	if !c.ascii && w >= 80 && h >= 24 {
 		for i, line := range logo {
+			logoWidth = max(logoWidth, utf8.RuneCountInString(line))
 			for j, r := range []rune(line) {
-				c.put(j+2, i, []int32{cyan, 0x48ddfd, 0x66aeff, 0x828aff, 0xa588ff, violet}[j/9], string(r))
+				c.put(j+margin, i, []int32{cyan, 0x48ddfd, 0x66aeff, 0x828aff, 0xa588ff, violet}[j/9], string(r))
 			}
 		}
-		y = 5
+		y = len(logo)
 	} else {
-		c.put(2, 0, cyan, "PULSAR")
-	}
-	if d.Profile != "" {
-		state = fmt.Sprintf("%.18s  %s", d.Profile, state)
+		c.put(margin, 0, cyan, compactLogo)
 	}
 	if d.Demo {
 		state = "DEMO  " + state
 	}
-	c.put(w-len(state)-2, 0, amber, state)
+	const gap = 2
+	right := w - margin
+	available := right - margin - logoWidth - gap
+	stateRow := 0
+	if d.Profile != "" {
+		end := right - len(state) - gap
+		if y > 1 && len(d.Profile) > available-len(state)-gap {
+			stateRow = 1
+			end = right
+		} else {
+			available -= len(state) + gap
+		}
+		label := fitProfile(d.Profile, available, c.ascii)
+		c.put(end-utf8.RuneCountInString(label), 0, amber, label)
+	}
+	c.put(right-len(state), stateRow, amber, state)
 	if d.menu {
 		c.rule(y)
 		c.put(2, y+2, cyan, "Select server")
