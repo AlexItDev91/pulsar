@@ -212,3 +212,26 @@ func TestCPUWarningDoesNotCountTowardCritical(t *testing.T) {
 		f.At = f.At.Add(5 * time.Second)
 	}
 }
+
+func TestGaugeDoesNotRoundUpToThreshold(t *testing.T) {
+	s := healthScreen(t)
+	c := canvas{Screen: s, w: 120, h: 24}
+	for y, tc := range []struct {
+		label string
+		used  float64
+		want  string
+	}{
+		{"CPU", 79.99, "79.9%"}, {"CPU", 99.99, "99.9%"}, {"CPU", 100, "100.0%"},
+		{"RAM", 79.99, "79%"}, {"RAM", 29, "29%"}, {"DISK", 58, "58%"},
+		{"DISK", 94.7, "94%"}, {"DISK", 95, "95%"}, {"DISK", 99.99, "99%"}, {"DISK", 100, "100%"},
+	} {
+		c.gauge(y, hostGauge{label: tc.label, used: p.Value(tc.used), limit: p.Value(100)})
+		line := screenLine(s, y)
+		if got := strings.Fields(line)[2]; got != tc.want {
+			t.Errorf("%s %g: got %s, want %s", tc.label, tc.used, got, tc.want)
+		}
+		if tc.used < 100 && strings.Contains(line, strings.Repeat("━", 16)) {
+			t.Errorf("%s %g: full bar below 100%%", tc.label, tc.used)
+		}
+	}
+}
