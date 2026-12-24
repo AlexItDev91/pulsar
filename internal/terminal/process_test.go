@@ -126,3 +126,38 @@ func TestOverviewCPUList(t *testing.T) {
 		}
 	}
 }
+
+func TestFrozenProcessNavigation(t *testing.T) {
+	var d Dashboard
+	send := func(sec int64) {
+		f := DemoFrame(0, uint64(sec))
+		f.At = time.Unix(sec, 0)
+		f.Processes.At = f.At
+		d.Accept(f)
+	}
+	press := func(key tcell.Key, ch rune) { d.Key(tcell.NewEventKey(key, ch, 0)) }
+	send(9)
+	send(10)
+	press(tcell.KeyRune, 'P')
+	press(tcell.KeyRune, ' ')
+	for sec := int64(11); sec <= 15; sec++ {
+		send(sec)
+	}
+	press(tcell.KeyLeft, 0)
+	if got := d.processes.selected.Unix(); got != 9 {
+		t.Errorf("left from frozen second 10: got %d, want 9", got)
+	}
+	press(tcell.KeyRune, 'L')
+	if !d.processes.listing() || d.processes.list.frozen != nil || d.processes.samples[d.processes.index()].At.Unix() != 15 {
+		t.Fatal("did not return to live list")
+	}
+	press(tcell.KeyRune, ' ')
+	oldest := int64(15 + p.MaxSamples)
+	send(oldest)
+	send(oldest + 1)
+	send(oldest + 2)
+	press(tcell.KeyLeft, 0)
+	if got := d.processes.selected.Unix(); got != oldest {
+		t.Errorf("expired snapshot: got %d, want %d", got, oldest)
+	}
+}
