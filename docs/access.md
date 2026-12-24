@@ -16,22 +16,20 @@ Use a trusted local agent. Automatic loading is disabled in detected SSH session
 
 ## Selecting a server
 
-Run `pulsar` as a regular user on macOS, Windows, or Linux. Ubuntu will be the first Linux distribution tested. Build the menu locally without attempting to log in to every server. These profiles are fictional.
+Run `pulsar` as a regular user on macOS, Windows, or Linux. Build the menu locally without attempting to log in to every server. These profiles are fictional.
 
 ```text
 PULSAR     Select server                         READ ONLY
-  ALIAS            NODE               ADDRESS
-› eu-main          web-01             192.0.2.10
-  eu-lab           web-02             lab.example.invalid
-
-↑↓ Select    Enter Connect    q Quit
+ 1  eu-main              web-01       192.0.2.10
+ 2  eu-lab               web-02       lab.example.invalid
+Number:
 ```
 
-- **No profiles.** Offer the setup wizard offline. With one profile, connect automatically. With several, always show the menu and optionally highlight the last selection. Accept a shortcut such as `pulsar eu-main` only for a known profile ID.
+- **No profiles.** Start the enrollment wizard. With one profile, connect automatically. With several, choose a number at startup. Accept a shortcut such as `pulsar eu-main` only for a known profile ID.
 - **Scope.** Each profile represents one machine. Show all its Compose projects within that profile. Project selection is a display filter. Enforce any visibility restrictions on the server before sending data.
 - **Server identity.** The header shows the verified collector node ID and the configured SSH address. The installer defaults to the server hostname unless given `--name`. DNS names remain visible as entered. Nonstandard ports are included. The profile ID is a local alias for selection and CLI shortcuts.
 - **Switching.** Press **S** to select a server. Selecting the current profile or pressing **Esc** keeps the connection open. Selecting another profile closes the old connection and starts a fresh session.
-- **Disconnects.** Mark the last readings as stale. With a software key, retry network failures for the selected profile after 1, 2, 4, 8, and 15 seconds, then offer a manual retry. Stop immediately on authentication failure, a changed host key, or a protocol mismatch. On exit, terminate the child process and restore the terminal.
+- **Disconnects.** An ended SSH stream exits the viewer. Run Pulsar again to reconnect. Check the connection, host key and agent if it fails. Automatic reconnect and lock-screen integration are pending.
 
 ## Local configuration
 
@@ -61,13 +59,13 @@ The client uses system OpenSSH and never reads a private key, stores a passphras
 
 ## First connection
 
-First launch opens the same wizard as `pulsar server add`. Allow cancellation before connecting. Enable automatic login only after verification succeeds.
+First launch opens the same wizard as `pulsar server add`. Allow cancellation before connecting. Automatic loading requires explicit confirmation. The profile is saved only after a successful connection.
 
 1. **Prepare the server independently.** An administrator installs the exporter and restricts `pulsar-view` through a trusted provider console or an established deployment system. Keep existing SSH access boundaries and open no new port. If SSH requires a private network, connect the device to it first.
 2. **Enroll the device.** The operator generates a dedicated key pair outside Pulsar using standard tools. The source client supports automatic loading or selection by fingerprint from an existing agent. Never request a private key or password. Display the selected public key and its SHA-256 fingerprint. The administrator verifies the fingerprint with the owner over a trusted channel and grants that key read-only access on the selected host.
 3. **Verify the server.** Enter the local alias, address, port, and host ID. Paste the host public key from a trusted console or verified inventory. Display its SHA-256 fingerprint for comparison with the console. A key obtained solely from the new network address is insufficient. Offer no option to accept an unknown key. Avoid shared enrollment secrets and keep administrative credentials out of Pulsar.
 4. **Test and save.** Use protected temporary files for the public settings. Verify the host before authenticating the operator. Open only the metrics stream and check the protocol version and host ID. Save the profile on success. Preserve existing settings on failure. Reusing a profile name must never replace a trusted key. Use the separate rotation procedure.
-5. **Reconnect.** Select an enrolled profile. Hardware confirmation requires explicit operator action after disconnects. Never prompt repeatedly in the background. Close the session when the device locks or the client exits. After sleep, recheck the connection and snapshot freshness.
+5. **Reconnect.** Select an enrolled profile. Hardware confirmation requires explicit operator action after disconnects. Never prompt repeatedly in the background. Quit before locking your device. After sleep, recheck the connection and snapshot freshness.
 
 Capturing SSH traffic alone does not reveal the private key or a reusable password. If DNS or IP redirection leads to a different host key, the client refuses the connection. This protection depends on the integrity of the original trust source, both endpoints, and the host private key. Observers may still see addresses, timing, and traffic volume. If either endpoint may be compromised, suspend access and revoke credentials from an independent device.
 
@@ -75,7 +73,7 @@ Capturing SSH traffic alone does not reveal the private key or a reusable passwo
 
 1. Obtain the host public key through a trusted console or installation process. Independently verify its fingerprint and pin the key locally. After replacing a VM, verify the new fingerprint outside the new SSH session. Never accept unknown keys automatically.
 2. Validate ownership and permissions, unique profiles, a valid DNS name or IP address, port, and short profile ID. Require a lowercase ASCII letter first and allow only lowercase ASCII letters, digits, and hyphens. Reject arbitrary SSH options, paths, commands, nested configuration, and secret fields. Never load profiles from a project directory.
-3. Launch trusted system OpenSSH directly with an argument list and a verified absolute path. Typical locations are `/usr/bin/ssh` on macOS and Ubuntu and system OpenSSH under `System32` on Windows. Do not invoke a shell or search the current directory. Check required options before contacting the server. Use `-F none`, `-T`, `BatchMode=yes`, `PreferredAuthentications=publickey`, `IdentitiesOnly=yes`, and an absolute `IdentityFile` path to the selected `.pub` file. Set `StrictHostKeyChecking=yes`, a profile-specific `HostKeyAlias`, a dedicated `UserKnownHostsFile`, `GlobalKnownHostsFile=none`, and `UpdateHostKeys=no`. Confirm that local policy permits this trust store. Resolve mandatory system policy requirements with the administrator before installation.
+3. Launch trusted system OpenSSH directly with an argument list and a verified absolute path. Typical locations are `/usr/bin/ssh` on macOS and Ubuntu and system OpenSSH under `System32` on Windows. Do not invoke a shell or search the current directory. Use `-F none`, `-T`, `BatchMode=yes`, `PreferredAuthentications=publickey`, `IdentitiesOnly=yes`, and the selected public identity file in a private temporary working directory. Set `StrictHostKeyChecking=yes`, a profile-specific `HostKeyAlias`, a dedicated `UserKnownHostsFile`, `GlobalKnownHostsFile=none`, and `UpdateHostKeys=no`. Confirm that local policy permits this trust store. Resolve mandatory system policy requirements with the administrator before installation.
 4. Disable forwarding and session reuse with `ForwardAgent=no`, `ForwardX11=no`, `ClearAllForwardings=yes`, and `ControlPath=none`. Bound connection and disconnect detection times. Send no remote command and close the client’s input stream to SSH. Handle keystrokes locally.
 5. Use an sshd `Match User` block for `pulsar-view`. Require `publickey` authentication, `ForceCommand` with the fixed exporter’s absolute path, `DisableForwarding yes`, `PermitTTY no`, and `PermitUserRC no`. The user cannot modify the exporter, authorized keys, or policies. Grant no sudo privileges, Docker group membership, or access to secrets, application logs, or the control socket. The exporter ignores `SSH_ORIGINAL_COMMAND` and accepts no client actions. Validate the policy before applying it and retain independent administrative access.
 6. Read the permitted summary from a local Unix socket and send a versioned stream over SSH stdout. Pulsar requires no public port. Each viewer starts with a shared snapshot. Bound the queue and wait time for slow clients. Report gaps and resume with a fresh snapshot. The console provides live viewing without durable delivery acknowledgments.
@@ -103,3 +101,17 @@ Run the collector, exporter, optional health service, and client separately. The
 - [ ] In isolation with test keys, verify authorized access, missing agents, expired credentials, revocation, and host replacement. Failure must never trigger a password prompt or selection of another key.
 - [ ] Check effective client and server settings for the viewing account. Verify that only the metrics stream is available and Telegram credentials are inaccessible. Check administrative access separately.
 - [ ] Use fixtures for valid, incomplete, oversized, and incompatible reports. Verify safe text rendering and secret exclusion. Compare resource use with one viewer, multiple viewers, a slow client, and no connection.
+
+## Viewer limits in development builds
+
+The Linux exporter admits four simultaneous streams per authenticated public key. The collector still accepts at most 16 subscribers in total, including local socket readers. A short probe occupies a slot too. After a disconnect, allow time for the exporter to notice the closed connection. The limits govern concurrent streams, not SSH login attempts.
+
+Fresh enrollment enables `ExposeAuthInfo yes` only inside the managed `Match User pulsar-view` block. The exporter reads the public identity supplied by OpenSSH. It rejects unreadable or malformed authentication records. It does not use a client-supplied profile name for accounting.
+
+On an older installation without authentication records, all keys share four slots. Upgrading the collector or adding another key does not rewrite the old policy. To split the limit, use a trusted administrative console, keep an independent session open and save a copy of the current configuration. Only for the original managed block at the end of `/etc/ssh/sshd_config`, append the following line immediately after `    PermitUserRC no`.
+
+```text
+    ExposeAuthInfo yes
+```
+
+Check `sudo sshd -t` and inspect `sudo sshd -T -C user=pulsar-view,host=localhost,addr=127.0.0.1` for the expected restrictions and `exposeauthinfo yes`. Restore the saved file on validation failure. Reload the active SSH service and verify both a new administrative login and a viewer connection before closing the original session. If the daemon lacks support, keep the legacy configuration.

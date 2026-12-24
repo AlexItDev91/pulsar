@@ -59,15 +59,17 @@ go build -o ./pulsar ./cmd/pulsar
 
 For Docker Desktop on macOS, the socket may be at `$HOME/.docker/run/docker.sock`. The prototype uses a local Unix socket directly and does not resolve Docker contexts. Only the collector needs access to the Docker API. It issues read requests, but access to the socket itself is privileged. Do not expose it over a network or grant access to untrusted users. The dashboard can display local project and container names.
 
-## How it will work
+## How it works
 
-1. An administrator installs the server components with one command in a Linux terminal or through Ansible.
+1. An administrator installs a verified bundle in a Linux terminal. The Ansible workflow is a proposal.
 2. An operator registers a public key for read-only access and verifies the server’s identity through a trusted channel.
 3. The operator runs `pulsar`, selects a server, and opens the overview. From there, they can inspect processes, projects and containers.
 4. When the last client exits, full sampling stops. Only explicitly enabled host health checks continue.
 
 ## Documentation
 
+- [Unreleased changes and upgrade notes](CHANGELOG.md)
+- [First stable release readiness and compatibility](docs/readiness.md)
 - [Architecture, permissions, and development roadmap](docs/roadmap.md)
 - [Terminal layout, metrics, data delivery, and resource budget](docs/monitoring.md)
 - [First connection, multiple servers, and SSH access](docs/access.md)

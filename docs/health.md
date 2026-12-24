@@ -56,3 +56,9 @@ These are initial fixed thresholds. Space and inode incidents retain their highe
 Send at detection or escalation, repeat an unresolved condition after 30 minutes and report recovery once. No one-second incident mode. The service batches concurrent alerts, keeps the latest pending alert and recovery per rule, and retries on subsequent checks subject to Telegram backoff. Repeated events during outages can coalesce. A failed delivery never disables monitoring. Check the journal if the bot goes silent.
 
 Only changed state is written to the private systemd state directory for pulsar-alerts. The file contains incident data and baselines, no token. Delivery is best effort. A crash between acceptance and saving state can duplicate a message. If the disk is full, delivery is still attempted but state may be lost after restart. An offline server cannot deliver its own outage alert.
+
+## Diagnosing degraded checks
+
+The wizard and the alerts daemon each warn once at startup if Linux memory pressure data is missing or malformed. The other rules still run. An unavailable reading cannot confirm recovery. Check `/proc/pressure/memory` and the service journal.
+
+If the incident file contains invalid JSON or a null state, the daemon preserves a private copy named `incidents.json.corrupt-*` beside it, logs a warning and starts with empty state. A persistent incident may therefore be reported again. Inspect archived copies locally. Read and archival errors still stop startup to avoid discarding evidence. During Telegram reconfiguration, an activating service counts as running for rollback.

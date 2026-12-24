@@ -1,6 +1,6 @@
 # Installing the Pulsar client and agent
 
-For current commands, supported features and limitations, see the [alpha guide](alpha.md). The following sections describe the target design and acceptance criteria. Keep real profiles and keys out of the repository.
+For current commands, supported features and limitations, see the [alpha guide](alpha.md). See [release readiness](readiness.md) for the tested scope of source builds. The following sections describe the target design and acceptance criteria. Keep real profiles and keys out of the repository.
 
 ## One repository, separate packages
 
@@ -52,7 +52,7 @@ Support Linux systems running systemd on amd64 and arm64. An administrator paste
 ## Client installation and additional devices
 
 1. Install the verified client for the workstation’s OS and architecture in a trusted executable directory. Check for compatible system OpenSSH. Viewers need neither Ansible nor administrative access.
-2. Complete [device enrollment](access.md#first-connection) on first launch. Register a separate public key for each additional computer. The server installation stays in place. For a new VM, install from the console or run the Ansible role, then add a profile.
+2. Complete [device enrollment](access.md#first-connection) on first launch. Register a separate public key for each additional computer. The server installation stays in place. For a new VM, install from the console, then add a profile. The Ansible role is planned.
 3. The client initiates the connection. After key verification, SSH launches the exporter. It reads a local Unix socket and sends a snapshot and updates to the client. This channel accepts no control commands. Closing the window ends the session and exporter process. Full sampling ends with the last viewer. Configured health checks continue.
 
 ## Upgrades, rollback, and removal
@@ -67,3 +67,11 @@ Support Linux systems running systemd on amd64 and arm64. An administrator paste
 - [ ] Test one-command installation on clean Linux VMs of both architectures without Ansible, Git, Go, or Pulsar. Cover root and sudo, Docker present and absent, the first snapshot, and automatic startup after reboot.
 - [ ] Use test artifacts to verify failure on invalid manifest signatures, digest mismatches, interrupted downloads, unsupported platforms, and insufficient disk space. Never run an unverified file.
 - [ ] Compare Ansible and console installations with matching parameters. Test repeat runs, confirm no new listening ports, and verify that SSH and neighboring services remain available. Test interrupted upgrades and rollback.
+
+## Migrating managed services in development builds
+
+Record the current release target, complete unit files, node ID, Docker option and each service's startup and runtime status before maintenance. Keep the prior verified package available. Run the new installer with the same options. The collector installer and the Telegram wizard each handle their own unit. Reconfiguring Telegram requires the separate delivery confirmation. Neither upgrade rewrites SSH policy.
+
+Only exact previous or current regular unit files are accepted. A changed node, different Docker option, symlink or locally edited template requires administrator review. Check systemd drop-ins independently. On activation failure inspect the installer error, the restored files and service status. Verify a fresh snapshot after collector rollback. Do not retry blindly after a rollback error. For a planned downgrade, an older installer may reject the new template. Restore the matching trusted original under maintenance, reload systemd and use the matching package. Preserve any administrator changes separately. Disable alerts before returning to a build that lacks them.
+
+Both services use private devices, namespace restrictions, a locked execution personality and a limit of 256 tasks per unit. The collector still needs visibility into other processes. CPU and memory ceilings and additional syscall filters require workload measurements and compatibility tests across target architectures, including Docker and Telegram. Hard limits can interrupt monitoring when the host is busy.
