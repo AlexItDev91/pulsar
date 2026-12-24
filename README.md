@@ -10,6 +10,18 @@ The source client also supports [automatic viewing key loading](docs/access.md#a
 
 Source builds also show [top processes and recent CPU peaks](docs/monitoring.md#process-rankings-source-builds-after-alpha1) with a matching Linux collector. Press **P** for the live process list, **M** to sort by memory or CPU, **K** for peak CPU, **Left/Right** to browse samples and **L** for live data. **S** opens the server list without disconnecting. Press **Esc** to return.
 
+## Screenshots
+
+Both views show the current source build with synthetic data from a demo host.
+
+**Server overview** — track CPU, memory, disk I/O and network traffic alongside the ten busiest processes by CPU and the ten largest by resident memory.
+
+![Pulsar dashboard with host graphs and stacked CPU and RAM rankings](docs/screenshots/overview.png)
+
+**Process monitor** — press **P** to browse processes and their parents. Press **M** to switch between CPU and memory sorting.
+
+![Pulsar process list with process IDs, parent processes, CPU usage and memory](docs/screenshots/processes.png)
+
 ## Try it locally
 
 With Go 1.26 or later, run the terminal demo from the repository root. It opens no network connections.
