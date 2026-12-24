@@ -202,34 +202,3 @@ func (v *processView) draw(c canvas, y int) {
 		y++
 	}
 }
-
-func (v *processView) displayedSample() *p.ProcessSample {
-	if v.list.frozen != nil {
-		return &v.list.frozen.sample
-	}
-	if len(v.samples) == 0 {
-		return nil
-	}
-	return &v.samples[v.index()]
-}
-
-// Keep the collector visible without changing the order of either ranking.
-func (c canvas) collectorStatus(y, width int, s *p.ProcessSample) {
-	if s == nil || (s.Collector == nil && !s.Partial) {
-		c.ruleWidth(y, width)
-		return
-	}
-	x := 1
-	if s.Partial {
-		c.put(x, y, amber, " PARTIAL ")
-		x += 9
-	}
-	if r := s.Collector; r != nil {
-		cpu, ram := number(r.CPU, 1, "%"), memorySize(r.RSS)
-		label := fmt.Sprintf(" %s  PID %d  CPU %s  RAM %s ", r.Name, r.PID, cpu, ram)
-		if x+len(label) > width {
-			label = fmt.Sprintf(" Pulsar PID %d CPU %s RAM %s ", r.PID, cpu, ram)
-		}
-		c.put(x, y, muted, fitLabel(label, width-x, c.ascii))
-	}
-}

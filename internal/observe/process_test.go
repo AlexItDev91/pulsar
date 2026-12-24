@@ -96,17 +96,13 @@ func TestLiveLimitKeepsMemoryLeaders(t *testing.T) {
 func TestOnlyCollectorIdentifiesItself(t *testing.T) {
 	var tracker Processes
 	list := []processStat{{pid: 7, name: "collector", start: 2}, {pid: 11, name: "renamed", start: 1, self: true, rss: 100}}
-	first, live := tracker.rank(list, 100, 50)
-	if first.Collector == nil || first.Collector.CPU.State != p.Unknown || live[0].Name != "collector" || live[1].Name != p.CollectorName {
-		t.Fatal(first, live)
+	_, live := tracker.rank(list, 100, 50)
+	if live[0].Name != "collector" || live[1].Name != p.CollectorName || live[1].CPU.State != p.Unknown {
+		t.Fatal(live)
 	}
 	list[1].ticks = 1
-	second, _ := tracker.rank(list, 200, 150)
-	if second.Collector == nil || second.Collector.PID != 11 || second.Collector.CPU.N != 1 || second.Collector.RSS != 100 || second.CPU[0] != *second.Collector {
+	second, live := tracker.rank(list, 200, 150)
+	if len(second.CPU) != 1 || second.CPU[0] != live[1] || live[1].Name != p.CollectorName || live[1].CPU.N != 1 || live[1].RSS != 100 {
 		t.Fatal(second)
-	}
-	third, _ := tracker.rank(list[:1], 300, 250)
-	if third.Collector != nil {
-		t.Fatal("mistook unrelated collector for self")
 	}
 }

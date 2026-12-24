@@ -103,8 +103,6 @@ func (t *Processes) rank(list []processStat, total, uptime uint64) (p.ProcessSam
 		}
 		if v.self {
 			r.Name = p.CollectorName
-			self := r
-			s.Collector = &self
 		}
 		if r.CPU.N > 0 {
 			s.CPU = insertTop(s.CPU, r, byCPU)

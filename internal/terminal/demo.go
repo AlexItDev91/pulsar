@@ -32,7 +32,7 @@ func DemoFrame(server int, seq uint64) p.Frame {
 	db := p.Process{PID: 107, Start: 1, Name: "database", CPU: p.Value(f.Host.CPU.N * .2), RSS: 650 * mib}
 	self := p.Process{PID: 704, Start: 1, Name: p.CollectorName, CPU: p.Value(0), RSS: 9 * mib}
 	f.Live = []p.Process{worker, db, self, {PID: 303, PPID: 302, Name: "idle-task", CPU: p.Value(0), RSS: 2 * mib}}
-	f.Processes = &p.ProcessSample{At: f.At, Collector: &self, HostCPU: f.Host.CPU, CPU: []p.Process{worker, db}, RAM: []p.Process{db, worker}}
+	f.Processes = &p.ProcessSample{At: f.At, HostCPU: f.Host.CPU, CPU: []p.Process{worker, db}, RAM: []p.Process{db, worker}}
 	return f
 }
 

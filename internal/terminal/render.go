@@ -213,11 +213,9 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	}
 	const margin = 2
 	const compactLogo = "PULSAR"
-	logoWidth := len(compactLogo)
 	y := 1
 	if !c.ascii && w >= 80 && h >= 24 {
 		for i, line := range logo {
-			logoWidth = max(logoWidth, utf8.RuneCountInString(line))
 			for j, r := range []rune(line) {
 				c.put(j+margin, i, []int32{cyan, 0x48ddfd, 0x66aeff, 0x828aff, 0xa588ff, violet}[j/9], string(r))
 			}
@@ -229,36 +227,25 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	if d.Demo {
 		state = "DEMO  " + state
 	}
-	const gap = 2
 	side := w
-	right := w - margin
 	if w >= 104 && !active.picking && !d.menu && !d.processes.open && d.detail == "" && len(d.frame.Live) > 0 {
 		side = w - 47
 		start := max(0, min(y+2, h-2-2*(1+min(len(d.frame.Live), p.OverviewLimit))))
 		c.rankings(side+1, start, h-2-start, d)
-		if start <= y {
-			right = side - margin
-		}
 	}
-	available := right - margin - logoWidth - gap
 	profile := d.Profile.label()
-	stateRow := 0
-	if y > 1 && available < max(len(state), len(profile)) {
-		c.put(margin, y, amber, fitLabel(profile, right-margin-len(state)-gap, c.ascii))
-		stateRow = y
+	if y > 1 && profile != "" {
+		y++ // Leave one empty line below the full logo.
+		c.serverLine(y, side, profile, state)
 		y++
-	} else if profile != "" {
-		end := right - len(state) - gap
-		if y > 1 && len(profile) > available-len(state)-gap {
-			stateRow = 1
-			end = right
-		} else {
-			available -= len(state) + gap
+	} else {
+		right := side - margin - len(state)
+		if profile != "" {
+			label := fitLabel(profile, right-len(compactLogo)-2*margin-2, c.ascii)
+			c.put(right-2-utf8.RuneCountInString(label), 0, amber, label)
 		}
-		label := fitLabel(profile, available, c.ascii)
-		c.put(end-utf8.RuneCountInString(label), 0, amber, label)
+		c.put(right, 0, amber, state)
 	}
-	c.put(right-len(state), stateRow, amber, state)
 	if active.picking {
 		active.drawServers(c, y)
 		return
@@ -272,13 +259,11 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		c.put(2, h-1, muted, "UP/DOWN Select   ENTER Connect   Q Quit")
 		return
 	}
-	sample := d.frame.Processes
-	if d.processes.open {
-		sample = d.processes.displayedSample()
-	} else if d.detail != "" {
-		sample = nil
+	if d.detail == "" && !d.processes.open && d.frame.Processes != nil && d.frame.Processes.Partial {
+		c.put(2, y, amber, "PARTIAL")
+	} else if profile != "" || y == 1 {
+		c.ruleWidth(y, side)
 	}
-	c.collectorStatus(y, side, sample)
 	y++
 	if d.frame.Seq == 0 {
 		c.put(2, y, muted, "Waiting for first snapshot...")
@@ -494,4 +479,33 @@ func (d *Dashboard) hostHelp(c canvas, paused bool) {
 		help = "SPACE Resume   Q Quit"
 	}
 	c.put(2, c.h-1, muted, help)
+}
+
+// The pulse is a static separator. It does not represent a metric.
+func (c canvas) serverLine(y, width int, profile, state string) {
+	const margin = 2
+	end := width - margin - len(state)
+	label := fitLabel(profile, end-2*margin, c.ascii)
+	name, addr, ok := strings.Cut(label, " / ")
+	c.put(margin, y, white, name)
+	if ok {
+		x := margin + utf8.RuneCountInString(name)
+		c.put(x, y, muted, " / ")
+		c.put(x+3, y, cyan, addr)
+	}
+	left := margin + utf8.RuneCountInString(label) + margin
+	space := end - margin - left
+	const beat = "╱╲─╲╱─╱╲"
+	if space >= utf8.RuneCountInString(beat)+4 {
+		pad := (space - utf8.RuneCountInString(beat)) / 2
+		c.put(left, y, 0x35485f, strings.Repeat("─", pad))
+		c.put(left+pad, y, cyan, beat)
+		rest := left + pad + utf8.RuneCountInString(beat)
+		c.put(rest, y, 0x35485f, strings.Repeat("─", end-margin-rest))
+	}
+	col := int32(amber)
+	if state == "LIVE" {
+		col = green
+	}
+	c.put(end, y, col, state)
 }
