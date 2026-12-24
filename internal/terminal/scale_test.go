@@ -32,7 +32,7 @@ func TestGraphFiniteMax(t *testing.T) {
 	}
 	defer s.Fini()
 	c := canvas{Screen: s, w: 4, h: 1, ascii: true}
-	c.rateGraph(0, 0, cyan, []p.Metric{p.Value(0), p.Value(math.MaxFloat64 / 2), p.Value(math.MaxFloat64)})
+	c.graph(0, 0, cyan, series{ceiling: math.MaxFloat64, samples: []p.Metric{p.Value(0), p.Value(math.MaxFloat64 / 2), p.Value(math.MaxFloat64)}})
 	for x, want := range ".+@" {
 		if got, _, _ := s.Get(x, 0); got != string(want) {
 			t.Fatalf("column %d: got %q, want %q", x, got, want)

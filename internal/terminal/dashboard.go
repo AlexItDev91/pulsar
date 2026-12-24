@@ -9,14 +9,18 @@ import (
 )
 
 const (
-	mib         = 1024 * 1024
-	gib         = 1024 * mib
-	historySize = 30
+	mib              = 1024 * 1024
+	gib              = 1024 * mib
+	historySize      = 30
+	bytesPerMegabit  = 1_000_000 / 8
+	percentScale     = 0
+	diskRateFloor    = 10 * mib
+	networkRateFloor = 10 * bytesPerMegabit
 )
 
 type series struct {
 	samples          []p.Metric
-	percent          bool
+	ceiling          float64 // Bytes per second, or percentScale for fixed percentage graphs.
 	highlightPercent bool
 }
 
@@ -153,31 +157,40 @@ func (d *Dashboard) Accept(f p.Frame) {
 	f.Recent = nil
 	d.frame = f
 	next := make(map[string]series)
-	save := func(id string, v p.Metric, percent bool) {
-		a := d.history[id].samples
+	save := func(id string, v p.Metric, floor float64) {
+		data := d.history[id]
+		if floor != percentScale {
+			data.ceiling = max(data.ceiling, floor)
+			if v.State == p.OK {
+				data.ceiling = max(data.ceiling, v.N)
+			}
+		}
+		a := data.samples
 		for range min(gap, historySize) {
 			a = append(a, p.Metric{})
 		}
 		a = append(a, v)
-		next[id] = series{samples: a[max(0, len(a)-historySize):], percent: percent, highlightPercent: id == "CPU" || id == "RAM"}
+		data.samples = a[max(0, len(a)-historySize):]
+		data.highlightPercent = id == "CPU" || id == "RAM"
+		next[id] = data
 	}
 	saveResources := func(prefix string, m p.Metrics) {
-		save(prefix+"RAM", utilization(m.Memory, m.Capacity), true)
-		save(prefix+"READ", m.Read, false)
-		save(prefix+"WRITE", m.Write, false)
-		save(prefix+"RX", m.RX, false)
-		save(prefix+"TX", m.TX, false)
+		save(prefix+"RAM", utilization(m.Memory, m.Capacity), percentScale)
+		save(prefix+"READ", m.Read, diskRateFloor)
+		save(prefix+"WRITE", m.Write, diskRateFloor)
+		save(prefix+"RX", m.RX, networkRateFloor)
+		save(prefix+"TX", m.TX, networkRateFloor)
 	}
 	for _, v := range f.Items {
 		key := "c:" + v.ID
-		save(key, v.Metrics.CPU, true)
+		save(key, v.Metrics.CPU, percentScale)
 		saveResources(key+":", v.Metrics)
 	}
-	save("CPU", f.Host.CPU, true)
+	save("CPU", f.Host.CPU, percentScale)
 	saveResources("", f.Host)
 	overview := Dashboard{frame: f}
 	for _, r := range overview.rows() {
-		save("p:"+r.id, r.metrics.CPU, true)
+		save("p:"+r.id, r.metrics.CPU, percentScale)
 	}
 	d.history = next
 	d.move(0)

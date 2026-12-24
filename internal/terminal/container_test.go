@@ -39,10 +39,10 @@ func TestContainerMetricHistory(t *testing.T) {
 	}
 	check(8, "CPU", "160.0%", "▂↑")
 	check(9, "RAM", "25%", "512.0 MiB", "2048.0 MiB", "▄▂")
-	check(11, "READ", "4.0 MiB/s", "▇▄")
-	check(12, "WRITE", "4.0 MiB/s", "▂▄")
-	check(14, "NET RX", "1.0 Mb/s", "▄▂")
-	check(15, "NET TX", "2.0 Mb/s", "▂▂")
+	check(11, "READ", "4.0 / 10.0 MiB/s", "▇▄")
+	check(12, "WRITE", "4.0 / 10.0 MiB/s", "▂▄")
+	check(14, "NET RX", "1.0 / 10.0 Mb/s", "▄▂")
+	check(15, "NET TX", "2.0 / 10.0 Mb/s", "▂▂")
 	for y, n := range map[int]int{8: 16, 9: 4, 11: 6, 12: 6, 14: 2, 15: 3} {
 		if got := strings.Count(screenLine(s, y), "━"); got != n {
 			t.Errorf("row %d: %d filled cells, want %d", y, got, n)
@@ -87,7 +87,7 @@ func TestContainerHistoryWindow(t *testing.T) {
 	for i := 0; i < 16; i++ {
 		out.WriteString(screenLine(s, i))
 	}
-	for _, want := range []string{"1.0 MiB/s", "1024.0 MiB", "NET RX", "NET TX", "B Back", "@@@@", "####"} {
+	for _, want := range []string{"50.0 MiB/s", "1024.0 MiB", "NET RX", "NET TX", "B Back", "++++", "########"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q at 60x16", want)
 		}

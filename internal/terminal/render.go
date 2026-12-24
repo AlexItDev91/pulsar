@@ -71,7 +71,7 @@ func (c canvas) trend(x, y int, col int32, data series, end int) {
 }
 
 func (c canvas) graph(x, y int, col int32, data series) {
-	if data.percent {
+	if data.ceiling == percentScale {
 		for i, m := range data.samples {
 			if m.State == p.OK {
 				color := col
@@ -83,7 +83,7 @@ func (c canvas) graph(x, y int, col int32, data series) {
 		}
 		return
 	}
-	c.rateGraph(x, y, col, data.samples)
+	c.rateGraph(x, y, col, data)
 }
 
 // Reserve a full block for 100% and distinguish multi-core CPU from one full core.
@@ -104,28 +104,14 @@ func percentGlyph(value float64, ascii bool) string {
 	return string([]rune(glyphs)[level])
 }
 
-func ratePeak(samples []p.Metric) float64 {
-	var peak float64
-	for _, m := range samples {
-		if m.State == p.OK {
-			peak = max(peak, m.N)
-		}
-	}
-	if peak == 0 {
-		return 1
-	}
-	return peak
-}
-
-func (c canvas) rateGraph(x, y int, col int32, series []p.Metric) {
+func (c canvas) rateGraph(x, y int, col int32, data series) {
 	glyph := []rune("▁▂▃▄▅▆▇█")
 	if c.ascii {
 		glyph = []rune("._-=+*#@")
 	}
-	peak := ratePeak(series)
-	for i, m := range series {
+	for i, m := range data.samples {
 		if m.State == p.OK {
-			level := math.Round((m.N / peak) * float64(len(glyph)-1))
+			level := math.Round((m.N / data.ceiling) * float64(len(glyph)-1))
 			c.put(x+i, y, col, string(glyph[int(level)]))
 		}
 	}
@@ -371,9 +357,9 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		}
 		y += 3
 		c.put(2, y, cyan, "READ   "+number(m.Read, mib, " MiB/s"))
-		c.put(30, y, cyan, "RX   "+number(m.RX, 125000, " Mb/s"))
+		c.put(30, y, cyan, "RX   "+number(m.RX, bytesPerMegabit, " Mb/s"))
 		c.put(2, y+1, violet, "WRITE  "+number(m.Write, mib, " MiB/s"))
-		c.put(30, y+1, violet, "TX   "+number(m.TX, 125000, " Mb/s"))
+		c.put(30, y+1, violet, "TX   "+number(m.TX, bytesPerMegabit, " Mb/s"))
 		if side >= 116 && inline {
 			c.graph(side-64, y, cyan, d.history["READ"])
 			c.graph(side-64, y+1, violet, d.history["WRITE"])
@@ -487,7 +473,7 @@ func (d *Dashboard) drawDetail(c canvas, y int) {
 		scale float64
 		unit  string
 	}{
-		{"CPU", m.CPU, 1, "%"}, {"RAM", m.Memory, mib, " MiB"}, {"CAPACITY", m.Capacity, mib, " MiB"}, {"DISK", m.Disk, gib, " GiB"}, {"READ", m.Read, mib, " MiB/s"}, {"WRITE", m.Write, mib, " MiB/s"}, {"NET RX", m.RX, 125000, " Mb/s"}, {"NET TX", m.TX, 125000, " Mb/s"},
+		{"CPU", m.CPU, 1, "%"}, {"RAM", m.Memory, mib, " MiB"}, {"CAPACITY", m.Capacity, mib, " MiB"}, {"DISK", m.Disk, gib, " GiB"}, {"READ", m.Read, mib, " MiB/s"}, {"WRITE", m.Write, mib, " MiB/s"}, {"NET RX", m.RX, bytesPerMegabit, " Mb/s"}, {"NET TX", m.TX, bytesPerMegabit, " Mb/s"},
 	} {
 		col := int32(cyan)
 		if i%2 == 1 {

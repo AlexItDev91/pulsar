@@ -66,8 +66,8 @@ func (d *Dashboard) drawContainerMetrics(c canvas, y int, item p.Item) {
 	}{
 		{"READ", "READ", m.Read, mib, " MiB/s", cyan},
 		{"WRITE", "WRITE", m.Write, mib, " MiB/s", violet},
-		{"NET RX", "RX", m.RX, 125000, " Mb/s", cyan},
-		{"NET TX", "TX", m.TX, 125000, " Mb/s", violet},
+		{"NET RX", "RX", m.RX, bytesPerMegabit, " Mb/s", cyan},
+		{"NET TX", "TX", m.TX, bytesPerMegabit, " Mb/s", violet},
 	} {
 		if r.label == "NET RX" {
 			y++
@@ -75,9 +75,16 @@ func (d *Dashboard) drawContainerMetrics(c canvas, y int, item p.Item) {
 		data := d.history[prefix+r.key].tail(c.w - x - 1)
 		c.put(2, y, white, r.label)
 		if r.value.State == p.OK {
-			c.bar(y, r.color, math.Min(1, r.value.N/ratePeak(data.samples)))
+			c.bar(y, r.color, r.value.N/data.ceiling)
 		}
-		c.put(32, y, r.color, number(r.value, r.scale, r.unit))
+		reading := number(r.value, r.scale, r.unit)
+		if r.value.State == p.OK {
+			withScale := fmt.Sprintf("%.1f / %.1f%s", r.value.N/r.scale, data.ceiling/r.scale, r.unit)
+			if 32+len(withScale) < x {
+				reading = withScale
+			}
+		}
+		c.put(32, y, r.color, reading)
 		c.graph(x, y, r.color, data)
 		y++
 	}
