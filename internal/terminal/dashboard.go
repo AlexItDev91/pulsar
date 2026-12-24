@@ -3,6 +3,7 @@ package terminal
 import (
 	p "github.com/AlexItDev91/pulsar/internal/protocol"
 	"github.com/gdamore/tcell/v2"
+	"math"
 	"sort"
 	"strings"
 )
@@ -83,7 +84,11 @@ func add(a, b p.Metric) p.Metric {
 	if a.State != p.OK || b.State != p.OK {
 		return p.Metric{}
 	}
-	return p.Value(a.N + b.N)
+	sum := a.N + b.N
+	if math.IsInf(sum, 0) {
+		return p.Metric{}
+	}
+	return p.Value(sum)
 }
 func (d *Dashboard) position(rows []row) int {
 	for i, r := range rows {

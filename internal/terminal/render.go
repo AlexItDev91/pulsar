@@ -66,7 +66,8 @@ func (c canvas) graph(x, y int, col int32, series []p.Metric) {
 	}
 	for i, m := range series {
 		if m.State == p.OK {
-			c.put(x+i, y, col, string(glyph[int(math.Round(7*m.N/peak))]))
+			level := math.Round((m.N / peak) * float64(len(glyph)-1))
+			c.put(x+i, y, col, string(glyph[int(level)]))
 		}
 	}
 }
