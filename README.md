@@ -19,13 +19,13 @@ Source builds also show [top processes and recent CPU peaks](docs/monitoring.md#
 
 Both views show the current source build with synthetic data from a demo host.
 
-**Server overview** — track CPU, memory, disk I/O and network traffic alongside the ten busiest processes by CPU and the ten largest by resident memory.
+**Server overview** — track CPU, memory, disk I/O and network traffic alongside the ten busiest processes by CPU and the ten largest by resident memory. The brief CPU spike appears in red while the [live host status](docs/monitoring.md#live-host-status) stays green.
 
-![Pulsar dashboard with host graphs and stacked CPU and RAM rankings](docs/screenshots/overview.png)
+![Pulsar dashboard showing LIVE HEALTHY, a brief CPU spike and stacked CPU and RAM rankings](docs/screenshots/overview.png)
 
 **Process monitor** — press **P** to browse processes and their parents. The default order is alphabetical, with equal names ordered by PID. Press **M** to cycle through CPU, RAM and name. The active sort header is gold.
 
-![Pulsar process list with process IDs, parent processes, CPU usage and memory](docs/screenshots/processes.png)
+![Pulsar processes sorted by name and PID, with a gold Process header, parent processes, CPU usage and memory](docs/screenshots/processes.png)
 
 ## Try it locally
 
