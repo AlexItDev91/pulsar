@@ -17,7 +17,7 @@ Source builds also show [top processes and recent CPU peaks](docs/monitoring.md#
 
 ## Screenshots
 
-Both views show the current source build with synthetic data from a demo host.
+These screenshots show the current source build with fictional server profiles and synthetic metrics.
 
 **Server overview** — track CPU, memory, disk I/O and network traffic alongside the ten busiest processes by CPU and the ten largest by resident memory. The brief CPU spike appears in red while the [live host status](docs/monitoring.md#live-host-status) stays green.
 
@@ -26,6 +26,10 @@ Both views show the current source build with synthetic data from a demo host.
 **Process monitor** — press **P** to browse processes and their parents. The default order is alphabetical, with equal names ordered by PID. Press **M** to cycle through CPU, RAM and name. The active sort header is gold.
 
 ![Pulsar processes sorted by name and PID, with a gold Process header, parent processes, CPU usage and memory](docs/screenshots/processes.png)
+
+**Server selection** — press **S** to browse saved profiles. **Current** marks the active connection. Use **↑/↓** to select a server, **Enter** to connect or **Esc** to return without switching.
+
+![Pulsar server selection with MyServer marked Current and WebServer01 highlighted](docs/screenshots/servers.png)
 
 ## Try it locally
 
