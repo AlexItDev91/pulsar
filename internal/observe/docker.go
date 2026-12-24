@@ -150,10 +150,10 @@ func (d *Docker) stats(ctx context.Context, item *p.Item) counters {
 		c.tx += n.TX
 	}
 	for _, b := range s.Block.Bytes {
-		switch b.Op {
-		case "Read":
+		switch {
+		case strings.EqualFold(b.Op, "Read"):
 			c.read += b.Value
-		case "Write":
+		case strings.EqualFold(b.Op, "Write"):
 			c.write += b.Value
 		}
 	}
