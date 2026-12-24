@@ -32,11 +32,14 @@ func main() {
 }
 func run() error {
 	if len(os.Args) < 2 {
-		return errors.New("use install [--name ID] [--docker] or authorize")
+		return errors.New("use install [--name ID] [--docker] authorize or telegram")
 	}
 	if os.Args[1] == "version" {
 		fmt.Println(version)
 		return nil
+	}
+	if os.Args[1] == "alerts" {
+		return runAlerts()
 	}
 	if os.Geteuid() != 0 {
 		return errors.New("run the verified installer as root")
@@ -65,6 +68,8 @@ func run() error {
 			return errors.New("unexpected install arguments")
 		}
 		return install(name, *docker)
+	case "telegram":
+		return configureTelegram()
 	case "authorize":
 		return authorize()
 	default:
@@ -259,7 +264,7 @@ func install(node string, docker bool) error {
 		return errors.Join(e, command("systemctl", "stop", service))
 	}
 	fmt.Println("Collector ready:", node, version)
-	fmt.Println("Alerts and recovery disabled. SSH unchanged. Run /opt/pulsar/current/installer authorize to enroll a viewer.")
+	fmt.Println("SSH and alerts unchanged. Run /opt/pulsar/current/installer authorize to enroll a viewer or /opt/pulsar/current/installer telegram for optional health alerts.")
 	return nil
 }
 func healthy(node string, docker bool) error {
