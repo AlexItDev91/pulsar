@@ -57,6 +57,10 @@ The socket keeps up to 300 samples from the last five minutes in RAM across view
 
 Show the host summary above the project list on startup. Press `h` for host details. Use the arrow keys to select a row and Enter to open a project, then a container instance. Press `b` to go back, Space to pause the display while collection continues, and `q` to quit.
 
+The container detail screen retains up to 30 samples per container ID on the client, including samples received before opening the view. Narrow terminals show the latest samples that fit. CPU uses one logical core as 100%. The bar stops at one core while the number and graph distinguish higher usage. RAM uses the limit reported at each sample. When the limit is missing or zero, the usage value remains visible without a percentage. Memory colors follow the host RAM thresholds but do not change host status.
+
+Read and write rates use MiB/s. Network rates use Mb/s. Each rate bar and graph uses its own visible peak, so a full transfer bar means the highest recent rate, not device saturation. Gaps remain blank. No additional Docker requests are made.
+
 A server can host multiple deployment environments. Add the optional Docker label `pulsar.environment=staging` to each service in a deployment. Source builds group containers by Compose project and environment and show the label beside the project and container names. Unlabeled containers stay in their own project group without an environment suffix. Labels must use 1–128 ASCII letters, digits, dots, underscores or hyphens. Invalid labels are ignored. Pulsar does not read application configuration files to infer the environment.
 
 Provide an all-containers view that includes standalone containers, stopped instances, and containers that are restarting. Show the project, service, and instance ID. Keep the same instance selected when rows reorder.

@@ -31,9 +31,9 @@ These screenshots show the current source build with fictional server profiles a
 
 ![Pulsar dashboard with seven running Docker containers and one stopped scheduler, CPU trends and memory usage](docs/screenshots/docker.png)
 
-**Container details** — select a container and press **Enter** to inspect its CPU history, memory usage and limit, disk read and write rates, and incoming and outgoing network traffic. Here, `atlas-api-1` uses 586 MiB of its 1 GiB limit. Press **B** to return to the list.
+**Container details** — select a container and press **Enter** to see six gauges and up to 30 samples for CPU, RAM, disk reads and writes, and incoming and outgoing traffic. Here, `atlas-api-1` uses 57% of its 1 GiB memory limit. Each transfer bar compares the current rate with its own visible peak. Press **B** to return to the list.
 
-![Pulsar detail view for atlas-api-1 with a CPU graph, memory usage and limit, disk I/O and network rates](docs/screenshots/container.png)
+![Pulsar detail view for atlas-api-1 with six gauges and history graphs for CPU, RAM, disk I/O and network traffic](docs/screenshots/container.png)
 
 **Process monitor** — press **P** to browse processes and their parents. The default order is alphabetical, with equal names ordered by PID. Press **M** to cycle through CPU, RAM and name. The active sort header is gold.
 
