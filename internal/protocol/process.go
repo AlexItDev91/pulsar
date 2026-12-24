@@ -7,6 +7,7 @@ import (
 )
 
 const (
+	CollectorName    = "pulsar-collector"
 	TopProcesses     = 5
 	MaxLiveProcesses = 2048
 	OverviewLimit    = 10
@@ -25,10 +26,11 @@ type Process struct {
 }
 
 type ProcessSample struct {
-	At       time.Time
-	HostCPU  Metric
-	CPU, RAM []Process
-	Partial  bool `json:",omitempty"`
+	At        time.Time
+	HostCPU   Metric
+	Collector *Process `json:",omitempty"`
+	CPU, RAM  []Process
+	Partial   bool `json:",omitempty"`
 }
 
 type ProcessHistory []ProcessSample
@@ -55,6 +57,9 @@ func (r Process) valid() bool {
 
 func (s ProcessSample) valid() bool {
 	if s.At.IsZero() || !validShare(s.HostCPU) {
+		return false
+	}
+	if s.Collector != nil && (s.Collector.Name != CollectorName || !s.Collector.valid()) {
 		return false
 	}
 	for i, rows := range [][]Process{s.CPU, s.RAM} {

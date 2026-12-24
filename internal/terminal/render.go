@@ -272,10 +272,13 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		c.put(2, h-1, muted, "UP/DOWN Select   ENTER Connect   Q Quit")
 		return
 	}
-	c.ruleWidth(y, side)
-	if d.detail == "" && !d.processes.open && d.frame.Processes != nil && d.frame.Processes.Partial {
-		c.put(2, y, amber, " PARTIAL ")
+	sample := d.frame.Processes
+	if d.processes.open {
+		sample = d.processes.displayedSample()
+	} else if d.detail != "" {
+		sample = nil
 	}
+	c.collectorStatus(y, side, sample)
 	y++
 	if d.frame.Seq == 0 {
 		c.put(2, y, muted, "Waiting for first snapshot...")

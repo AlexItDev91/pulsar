@@ -25,6 +25,8 @@ Use a large turquoise-to-purple wordmark on wide screens and a compact title in 
 
 ## Process rankings (source builds after alpha.1)
 
+The overview and process screens show the collector’s own PID, CPU and resident memory on a separate line, even at zero CPU. The collector identifies itself by PID during the existing Linux process scan and reports the display name `pulsar-collector`. Rankings keep their normal order. The line follows the selected historical or paused sample. Older collectors omit it. CPU reflects one interval and can alternate between zero and one percent on a single core. Measure sustained overhead over longer intervals. The line excludes SSH and the per-connection exporter.
+
 The overview stacks the ten CPU leaders above the ten resident memory (RAM) leaders. Each row shows the process name, PID, CPU share and memory. At 104 columns by 24 rows both lists fit beside the host metrics. When space is limited, **T** cycles through the ranking pages.
 
 Press **P** to see the current process list. **Up/Down** scroll, **M** toggles CPU and memory sorting, and **Space** freezes or resumes the list. PPID identifies the immediate parent. Its name is resolved from the same snapshot when available. A shell can be the immediate parent of a scheduled job. The list includes idle processes. Above 2,048 visible processes the collector reserves ten slots for memory leaders, fills the remaining slots by CPU and marks the snapshot PARTIAL. The list is sent with the current frame only. Older collectors with rankings open the top-five view instead.

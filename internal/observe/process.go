@@ -9,6 +9,7 @@ import (
 
 type processStat struct {
 	pid, ppid         int
+	self              bool
 	name              string
 	start, ticks, rss uint64
 }
@@ -29,8 +30,17 @@ func parseProcess(raw string, pageSize uint64) (processStat, bool) {
 	if e != nil || pid <= 0 {
 		return v, false
 	}
-	fields := strings.Fields(tail[end+1:])
-	if len(fields) < 22 || fields[0] == "Z" || fields[0] == "X" {
+	// Stop at RSS. Linux exposes many more counters that we never use.
+	var fields [22]string
+	n := 0
+	for field := range strings.FieldsSeq(tail[end+1:]) {
+		fields[n] = field
+		n++
+		if n == len(fields) {
+			break
+		}
+	}
+	if n < len(fields) || fields[0] == "Z" || fields[0] == "X" {
 		return v, false
 	}
 	ppid, err := strconv.Atoi(fields[1])
@@ -44,7 +54,7 @@ func parseProcess(raw string, pageSize uint64) (processStat, bool) {
 	if e1 != nil || e2 != nil || e3 != nil || e4 != nil {
 		return v, false
 	}
-	name := tail[:min(end, 32)]
+	name := strings.Clone(tail[:min(end, 32)])
 	if !p.ValidLabel(name) {
 		name = strings.Map(func(r rune) rune {
 			if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '-' {
@@ -90,9 +100,14 @@ func (t *Processes) rank(list []processStat, total, uptime uint64) (p.ProcessSam
 		born := !same && t.uptime > 0 && v.start >= t.uptime && v.start <= uptime
 		if t.total > 0 && total > t.total && (same || born) && v.ticks >= old.ticks {
 			r.CPU = p.Value(min(100, 100*float64(v.ticks-old.ticks)/float64(total-t.total)))
-			if r.CPU.N > 0 {
-				s.CPU = insertTop(s.CPU, r, byCPU)
-			}
+		}
+		if v.self {
+			r.Name = p.CollectorName
+			self := r
+			s.Collector = &self
+		}
+		if r.CPU.N > 0 {
+			s.CPU = insertTop(s.CPU, r, byCPU)
 		}
 		live = append(live, r)
 		if r.RSS > 0 {

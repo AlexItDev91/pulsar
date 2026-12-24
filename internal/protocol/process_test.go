@@ -56,3 +56,19 @@ func TestLiveProcesses(t *testing.T) {
 		}
 	}
 }
+
+func TestCollectorValidation(t *testing.T) {
+	s := ProcessSample{At: time.Now(), Collector: &Process{PID: 14, Name: CollectorName, CPU: Value(0)}}
+	if !s.valid() {
+		t.Fatal("rejected idle collector")
+	}
+	s.Collector.CPU = Value(101)
+	if s.valid() {
+		t.Fatal("accepted invalid CPU")
+	}
+	s.Collector.CPU = Value(0)
+	s.Collector.Name = "other"
+	if s.valid() {
+		t.Fatal("accepted unrecognized collector name")
+	}
+}

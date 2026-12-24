@@ -37,6 +37,7 @@ func (t *Processes) Sample(f *p.Frame) {
 	page := uint64(os.Getpagesize())
 	list := make([]processStat, 0, len(names))
 	partial := false
+	self := os.Getpid()
 	for _, n := range names {
 		if n[0] < '0' || n[0] > '9' {
 			continue
@@ -49,6 +50,7 @@ func (t *Processes) Sample(f *p.Frame) {
 			continue
 		}
 		if v, ok := parseProcess(string(data), page); ok {
+			v.self = v.pid == self
 			list = append(list, v)
 		}
 	}
