@@ -97,6 +97,10 @@ func ensureDirectory(path string) error {
 			return e
 		}
 	}
+	return validateDirectory(path)
+}
+
+func validateDirectory(path string) error {
 	info, e := os.Lstat(path)
 	if e != nil {
 		return e

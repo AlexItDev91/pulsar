@@ -61,7 +61,9 @@ func configureTelegram() error {
 	if len(os.Args) != 2 || !term.IsTerminal(int(os.Stdin.Fd())) {
 		return errors.New("run installer telegram interactively without arguments")
 	}
-	if err := ensureDirectory(root); err != nil {
+	if err := validateDirectory(root); os.IsNotExist(err) {
+		return errors.New("install Pulsar first")
+	} else if err != nil {
 		return err
 	}
 	if marker := readCounter(root + "/.managed"); marker != "pulsar-v1" || !exists(root+"/current/installer") {
