@@ -37,6 +37,9 @@ func TestTelegramBeforeInstall(t *testing.T) {
 	}
 	defer tty.Close()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestTelegramBeforeInstall$")
+	if testing.CoverMode() != "" {
+		cmd.Args = append(cmd.Args, "-test.gocoverdir=.")
+	}
 	cmd.Dir = dir
 	cmd.Stdin = tty
 	cmd.Env = append(os.Environ(), "PULSAR_PREFLIGHT_CHILD=yes")
