@@ -346,18 +346,22 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		}
 		y++
 	}
-	c.rule(h - 2)
-	help := "ENTER Open  B Back  A All  I Issues  H Host  P Processes  Q Quit"
+	const navigation = "ENTER Open  B Back  A All  I Issues"
+	actions := "H Host  P Processes  SPACE Pause  Q Quit"
 	if d.Demo || d.Profile != "" {
-		help += "  S Servers"
+		actions += "  S Servers"
 	}
-	if w < 80 {
-		help = "ENTER Open  B Back  A All  I Issues  P Processes  Q Quit"
-	}
+	help := navigation + "  " + actions
 	if paused {
 		help = "SPACE Resume   Q Quit"
 	}
-	c.put(2, h-1, muted, help)
+	if len(help) > w-2*margin {
+		c.put(margin, h-2, muted, navigation)
+		help = actions
+	} else {
+		c.rule(h - 2)
+	}
+	c.put(margin, h-1, muted, help)
 }
 func (c canvas) row(y int, name string, selected bool) {
 	col := int32(white)
