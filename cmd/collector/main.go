@@ -78,6 +78,7 @@ func (s *sampler) collect(ctx context.Context, hub *stream.Hub) error {
 	var engine *observe.Docker
 	if s.docker != "" {
 		engine = observe.NewDocker(s.docker)
+		defer engine.CloseIdleConnections()
 	}
 
 	tick := time.NewTicker(liveInterval)

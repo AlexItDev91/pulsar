@@ -28,6 +28,10 @@ func NewDocker(socket string) *Docker {
 	return &Docker{client: &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, base: "http://docker"}
 }
 
+func (d *Docker) CloseIdleConnections() {
+	d.client.CloseIdleConnections()
+}
+
 func (d *Docker) get(ctx context.Context, path string, out any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, d.base+path, nil)
 	if err != nil {
