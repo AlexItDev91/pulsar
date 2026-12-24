@@ -161,3 +161,31 @@ func TestFrozenProcessNavigation(t *testing.T) {
 		t.Errorf("expired snapshot: got %d, want %d", got, oldest)
 	}
 }
+
+func TestCollectorVisibleOutsideRankings(t *testing.T) {
+	screen := tcell.NewSimulationScreen("UTF-8")
+	if err := screen.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer screen.Fini()
+	f := DemoFrame(0, 1)
+	f.Docker = p.Disabled
+	f.Items = nil
+	var d Dashboard
+	d.Accept(f)
+	for _, width := range []int{60, 104, 120} {
+		screen.SetSize(width, 24)
+		for _, key := range []rune{'b', 'p', 'k', 'b'} {
+			d.Key(tcell.NewEventKey(tcell.KeyRune, key, 0))
+			d.Draw(screen, f.At)
+			cells, _, _ := screen.GetContents()
+			var out strings.Builder
+			for _, c := range cells {
+				out.WriteString(string(c.Runes))
+			}
+			if !strings.Contains(out.String(), "pulsar-collector  PID 704  CPU 0.0%  RAM 9.0 MiB") {
+				t.Fatalf("missing collector at %d after %c", width, key)
+			}
+		}
+	}
+}
