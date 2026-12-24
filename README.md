@@ -23,6 +23,10 @@ These screenshots show the current source build with fictional server profiles a
 
 ![Pulsar dashboard showing LIVE HEALTHY, a brief CPU spike and stacked CPU and RAM rankings](docs/screenshots/overview.png)
 
+**Critical host** — the root disk is 96% full, so the header immediately turns CRITICAL. RAM usage at 90% appears in amber. The CPU gauge turns red at 98.6%, but a short spike alone would not trigger CRITICAL.
+
+![Pulsar dashboard showing LIVE CRITICAL with red CPU and disk gauges, an amber RAM gauge and color-coded history](docs/screenshots/critical.png)
+
 **Process monitor** — press **P** to browse processes and their parents. The default order is alphabetical, with equal names ordered by PID. Press **M** to cycle through CPU, RAM and name. The active sort header is gold.
 
 ![Pulsar processes sorted by name and PID, with a gold Process header, parent processes, CPU usage and memory](docs/screenshots/processes.png)
