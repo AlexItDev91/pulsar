@@ -31,7 +31,7 @@ These screenshots show the current source build with fictional server profiles a
 
 ![Pulsar dashboard with seven running Docker containers and one stopped scheduler, CPU trends and memory usage](docs/screenshots/docker.png)
 
-**Container details** — select a container and press **Enter** to see six gauges and up to 30 samples for CPU, RAM, disk reads and writes, and incoming and outgoing traffic. Here, `atlas-api-1` uses 57% of its 1 GiB memory limit. Each transfer bar compares the current rate with its own visible peak. Press **B** to return to the list.
+**Container details** — select a container and press **Enter** to see six gauges and up to 30 samples for CPU, RAM, disk reads and writes, and incoming and outgoing traffic. Here, `atlas-api-1` uses 57% of its 1 GiB memory limit. Each transfer bar shows the current rate against its own [automatic scale](docs/monitoring.md#host-and-docker-container-views). Disk scales start at 10 MiB/s and network scales at 10 Mb/s. Each grows only when its rate exceeds the current ceiling. Press **B** to return to the list.
 
 ![Pulsar detail view for atlas-api-1 with six gauges and history graphs for CPU, RAM, disk I/O and network traffic](docs/screenshots/container.png)
 
