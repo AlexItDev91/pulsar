@@ -37,7 +37,7 @@ func TestUnit(t *testing.T) {
 	}
 }
 func TestPolicy(t *testing.T) {
-	for _, s := range []string{"Match User pulsar-view", "AuthenticationMethods publickey", "DisableForwarding yes", "PermitTTY no", "PermitUserRC no", "ForceCommand /opt/pulsar/current/exporter"} {
+	for _, s := range []string{"Match User pulsar-view", "AuthenticationMethods publickey", "DisableForwarding yes", "PermitTTY no", "PermitUserRC no", "ExposeAuthInfo yes", "ForceCommand /opt/pulsar/current/exporter"} {
 		if !strings.Contains(policy, s) {
 			t.Error(s)
 		}
