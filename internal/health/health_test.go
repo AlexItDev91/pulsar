@@ -162,3 +162,30 @@ func TestInvalidDestinations(t *testing.T) {
 		}
 	}
 }
+
+func TestMemoryPressureHysteresis(t *testing.T) {
+	var state State
+	now := time.Unix(100000, 0)
+	for _, tc := range []struct {
+		line string
+		want Level
+	}{
+		{"full avg60=9.99", Unknown},
+		{"full avg60=10.00", Critical},
+		{"full avg60=9.99", Unknown},
+		{"full avg60=10.01", Unknown},
+		{"", Unknown},
+		{"full avg60=5.00", Unknown},
+		{"full avg60=4.99", Normal},
+		{"full avg60=5.00", Unknown},
+		{"full avg60=10.00", Critical},
+	} {
+		state.Observe(now, Facts{Stall: Pressure(tc.line)}, []Check{Memory{}})
+		msg := state.Message("demo")
+		if tc.want == Unknown && msg != "" || tc.want != Unknown && !strings.Contains(msg, string(tc.want)) {
+			t.Errorf("%q: expected notification %q, got %q", tc.line, tc.want, msg)
+		}
+		state.Delivered(now)
+		now = now.Add(30 * time.Second)
+	}
+}
