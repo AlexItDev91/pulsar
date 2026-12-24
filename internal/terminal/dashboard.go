@@ -14,6 +14,18 @@ const (
 	historySize = 30
 )
 
+type series struct {
+	samples []p.Metric
+	percent bool
+}
+
+func utilization(used, capacity p.Metric) p.Metric {
+	if used.State != p.OK || capacity.State != p.OK || capacity.N <= 0 {
+		return p.Metric{}
+	}
+	return p.Value(100 * min(1, used.N/capacity.N))
+}
+
 type row struct {
 	id, name string
 	running  bool
@@ -25,7 +37,7 @@ type Dashboard struct {
 	Server                    int
 	frame                     p.Frame
 	paused                    *Dashboard
-	history                   map[string][]p.Metric
+	history                   map[string]series
 	selected, project, detail string
 	menu, all, issues         bool
 	gaps                      uint64
@@ -113,7 +125,7 @@ func (d *Dashboard) Accept(f p.Frame) {
 		return
 	}
 	if d.history == nil {
-		d.history = make(map[string][]p.Metric)
+		d.history = make(map[string]series)
 	}
 	gap := uint64(0)
 	if d.frame.Seq > 0 && f.Seq > d.frame.Seq+1 {
@@ -121,24 +133,29 @@ func (d *Dashboard) Accept(f p.Frame) {
 		d.gaps += gap
 	}
 	d.frame = f
-	next := make(map[string][]p.Metric)
-	save := func(id string, v p.Metric) {
-		a := d.history[id]
+	next := make(map[string]series)
+	save := func(id string, v p.Metric, percent bool) {
+		a := d.history[id].samples
 		for range min(gap, historySize) {
 			a = append(a, p.Metric{})
 		}
 		a = append(a, v)
-		next[id] = a[max(0, len(a)-historySize):]
+		next[id] = series{samples: a[max(0, len(a)-historySize):], percent: percent}
 	}
 	for _, v := range f.Items {
-		save("c:"+v.ID, v.Metrics.CPU)
+		save("c:"+v.ID, v.Metrics.CPU, true)
 	}
-	for k, v := range map[string]p.Metric{"CPU": f.Host.CPU, "RAM": f.Host.Memory, "READ": f.Host.Read, "WRITE": f.Host.Write, "RX": f.Host.RX, "TX": f.Host.TX} {
-		save(k, v)
-	}
+	m := f.Host
+	save("CPU", m.CPU, true)
+	save("RAM", utilization(m.Memory, m.Capacity), true)
+	save("DISK", utilization(m.Disk, m.DiskTotal), true)
+	save("READ", m.Read, false)
+	save("WRITE", m.Write, false)
+	save("RX", m.RX, false)
+	save("TX", m.TX, false)
 	overview := Dashboard{frame: f}
 	for _, r := range overview.rows() {
-		save("p:"+r.id, r.metrics.CPU)
+		save("p:"+r.id, r.metrics.CPU, true)
 	}
 	d.history = next
 	d.move(0)
@@ -173,9 +190,10 @@ func (d *Dashboard) Key(ev *tcell.EventKey) bool {
 	switch ch {
 	case " ":
 		frozen := *d
-		frozen.history = make(map[string][]p.Metric)
+		frozen.history = make(map[string]series)
 		for k, v := range d.history {
-			frozen.history[k] = append([]p.Metric(nil), v...)
+			v.samples = append([]p.Metric(nil), v.samples...)
+			frozen.history[k] = v
 		}
 		d.paused = &frozen
 	case "h":

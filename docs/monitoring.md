@@ -44,7 +44,7 @@ Use Linux counters, [cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.ht
 - Avoid double counting across bridges, virtual Ethernet pairs, and external interfaces. Separate external traffic from internal transfers. Label combined traffic when separation is impossible.
 - Use available storage accounting or infrequent, timestamped measurements for layer and volume sizes. Never walk the filesystem every second.
 
-Display colored utilization bars and 30-second sparklines using ▁▂▃▄▅▆▇█ with exact values and units alongside. Label the time window and scale. Leave gaps where data is missing. Use turquoise and purple to distinguish input and output. Pair green, amber, and red states with symbols and text. Support `NO_COLOR`, ASCII, resizing, and 80×24 terminals. Offer details by keystroke when space is limited. Redraw only changed lines and restore the cursor and input mode on exit.
+Display colored utilization bars and 30-second sparklines using ▁▂▃▄▅▆▇█ with exact values and units alongside. Label the time window and scale. Use a fixed 0–100% range for host CPU, memory and disk usage. Compute each percentage against the capacity at the time of that sample. Only disk and network transfer rates scale to the visible peak. A dot marks zero utilization, a full block marks 100%, and ↑ (ASCII ^) marks project or container CPU above one logical core. Leave gaps where data is missing. Use turquoise and purple to distinguish input and output. Pair green, amber, and red states with symbols and text. Support `NO_COLOR`, ASCII, resizing, and 80×24 terminals. Offer details by keystroke when space is limited. Redraw only changed lines and restore the cursor and input mode on exit.
 
 ## Resource budget and data completeness
 

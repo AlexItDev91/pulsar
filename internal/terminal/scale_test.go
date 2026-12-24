@@ -31,7 +31,7 @@ func TestGraphFiniteMax(t *testing.T) {
 	}
 	defer s.Fini()
 	c := canvas{Screen: s, w: 4, h: 1, ascii: true}
-	c.graph(0, 0, cyan, []p.Metric{p.Value(0), p.Value(math.MaxFloat64 / 2), p.Value(math.MaxFloat64)})
+	c.rateGraph(0, 0, cyan, []p.Metric{p.Value(0), p.Value(math.MaxFloat64 / 2), p.Value(math.MaxFloat64)})
 	for x, want := range ".+@" {
 		if got, _, _, _ := s.GetContent(x, 0); got != want {
 			t.Fatalf("column %d: got %q, want %q", x, got, want)
@@ -123,5 +123,18 @@ func TestContainerAndProjectCoreScale(t *testing.T) {
 	d.Draw(s, f.At)
 	if got, _, _, _ := s.GetContent(88, 8); got != '▄' {
 		t.Errorf("container detail %q", got)
+	}
+}
+
+func TestPercentGlyphBoundaries(t *testing.T) {
+	for _, tc := range []struct {
+		n            float64
+		block, ascii string
+	}{
+		{0, "·", "."}, {1, "▁", ":"}, {25, "▂", "_"}, {52, "▄", "="}, {75, "▆", "*"}, {99, "▇", "#"}, {100, "█", "@"}, {101, "↑", "^"},
+	} {
+		if percentGlyph(tc.n, false) != tc.block || percentGlyph(tc.n, true) != tc.ascii {
+			t.Errorf("unexpected level for %g%%", tc.n)
+		}
 	}
 }

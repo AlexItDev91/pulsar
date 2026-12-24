@@ -59,7 +59,37 @@ func (c canvas) rule(y int) {
 	}
 	c.put(0, y, 0x35485f, strings.Repeat(ch, c.w))
 }
-func (c canvas) graph(x, y int, col int32, series []p.Metric) {
+func (c canvas) graph(x, y int, col int32, data series) {
+	if data.percent {
+		for i, m := range data.samples {
+			if m.State == p.OK {
+				c.put(x+i, y, col, percentGlyph(m.N, c.ascii))
+			}
+		}
+		return
+	}
+	c.rateGraph(x, y, col, data.samples)
+}
+
+// Reserve a full block for 100% and distinguish multi-core CPU from one full core.
+func percentGlyph(value float64, ascii bool) string {
+	glyphs := "·▁▂▃▄▅▆▇█↑"
+	if ascii {
+		glyphs = ".:_-=+*#@^"
+	}
+	level := 0
+	switch {
+	case value > 100:
+		level = 9
+	case value == 100:
+		level = 8
+	case value > 0:
+		level = max(1, min(7, int(math.Round(value*8/100))))
+	}
+	return string([]rune(glyphs)[level])
+}
+
+func (c canvas) rateGraph(x, y int, col int32, series []p.Metric) {
 	glyph := []rune("▁▂▃▄▅▆▇█")
 	if c.ascii {
 		glyph = []rune("._-=+*#@")
@@ -179,7 +209,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		return
 	}
 	m := d.frame.Host
-	inline := d.frame.Docker != p.Disabled || h-y < 15
+	inline := d.frame.Docker != p.Disabled || h-y < 16
 	if m.CPU.State != p.Unsupported {
 		c.gauge(y, "CPU", m.CPU, p.Value(100), cyan)
 		c.gauge(y+1, "RAM", m.Memory, m.Capacity, violet)
@@ -187,6 +217,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		if w >= 90 && inline {
 			c.graph(w-32, y, cyan, d.history["CPU"])
 			c.graph(w-32, y+1, violet, d.history["RAM"])
+			c.graph(w-32, y+2, muted, d.history["DISK"])
 		}
 		y += 3
 		c.put(2, y, cyan, "READ   "+number(m.Read, mib, " MiB/s"))
@@ -221,7 +252,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	}
 	c.put(4, y, muted, fmt.Sprintf("%-21.21s STATE     CPU       MEMORY", header))
 	if w >= 88 {
-		c.put(56, y, muted, "CPU / last 30 samples (auto)")
+		c.put(56, y, muted, "CPU / 30 samples (100% per core)")
 	}
 	y++
 	rows := d.rows()
@@ -324,12 +355,15 @@ func (d *Dashboard) drawDetail(c canvas, y int) {
 }
 
 func (d *Dashboard) drawHostHistory(c canvas, y int, paused bool) {
-	if d.frame.Host.CPU.State != p.Unsupported && c.h-y >= 9 {
-		c.put(2, y, muted, "HOST HISTORY / last 30 samples (auto)")
-		for i, name := range []string{"CPU", "RAM", "READ", "WRITE", "RX", "TX"} {
+	if d.frame.Host.CPU.State != p.Unsupported && c.h-y >= 10 {
+		c.put(2, y, muted, "HOST HISTORY / 30 samples   0-100%   I/O and network: auto")
+		for i, name := range []string{"CPU", "RAM", "DISK", "READ", "WRITE", "RX", "TX"} {
 			col := int32(cyan)
-			if i%2 == 1 {
+			switch name {
+			case "RAM", "WRITE", "TX":
 				col = violet
+			case "DISK":
+				col = muted
 			}
 			c.put(2, y+i+1, col, name)
 			c.graph(10, y+i+1, col, d.history[name])
