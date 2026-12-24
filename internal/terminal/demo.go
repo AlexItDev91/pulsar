@@ -30,3 +30,10 @@ func DemoFrame(server int, seq uint64) p.Frame {
 	}
 	return f
 }
+
+// AdvanceDemo generates the next sample for the current viewing session.
+func (d *Dashboard) AdvanceDemo() {
+	if d.Demo && !d.menu {
+		d.Accept(DemoFrame(d.Server, d.frame.Seq+1))
+	}
+}

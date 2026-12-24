@@ -75,10 +75,9 @@ func run() error {
 	go s.ChannelEvents(events, ctx.Done())
 	data := make(chan p.Frame)
 	done := make(chan error, 1)
-	var seq uint64
 	if *demo {
-		for seq = 1; seq <= 30; seq++ {
-			d.Accept(terminal.DemoFrame(0, seq))
+		for range 30 {
+			d.AdvanceDemo()
 		}
 	} else {
 		go func() {
@@ -113,8 +112,7 @@ func run() error {
 			d.Accept(f)
 		case <-tick.C:
 			if *demo {
-				d.Accept(terminal.DemoFrame(d.Server, seq))
-				seq++
+				d.AdvanceDemo()
 			}
 		case ev, ok := <-events:
 			if !ok {
@@ -124,12 +122,8 @@ func run() error {
 			case *tcell.EventResize:
 				s.Sync()
 			case *tcell.EventKey:
-				previous := d.Server
 				if d.Key(key) {
 					return nil
-				}
-				if *demo && d.Server != previous {
-					seq = 2
 				}
 			}
 		}
