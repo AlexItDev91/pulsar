@@ -40,8 +40,8 @@ func TestReloadAfterAgentRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 2; i++ {
-		t.Run("login", func(t *testing.T) {
+	for _, scenario := range []string{"login", "second login", "stale public file"} {
+		t.Run(scenario, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			defer cancel()
 			socketDir, err := os.MkdirTemp("/tmp", "pulsar-agent-")
@@ -64,6 +64,22 @@ func TestReloadAfterAgentRestart(t *testing.T) {
 			}
 			if _, err = Identities(ctx); err == nil {
 				t.Fatal("expected empty agent")
+			}
+			if scenario == "stale public file" {
+				other := filepath.Join(dir, "other")
+				if err := exec.Command("/usr/bin/ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", other).Run(); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Rename(other, file); err != nil {
+					t.Fatal(err)
+				}
+				if v.loadKey(ctx, false) == nil {
+					t.Fatal("accepted a stale companion public key")
+				}
+				if keys, err := Identities(ctx); err == nil || len(keys) != 0 {
+					t.Fatal("loaded an unrelated key into the agent")
+				}
+				return
 			}
 			if err = v.loadKey(ctx, false); err != nil {
 				t.Fatal(err)
