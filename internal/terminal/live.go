@@ -1,7 +1,10 @@
 package terminal
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
+	"strings"
 
 	p "github.com/AlexItDev91/pulsar/internal/protocol"
 	"github.com/gdamore/tcell/v2"
@@ -13,10 +16,9 @@ type liveSnapshot struct {
 }
 
 type liveList struct {
-	rows     []p.Process
-	offset   int
-	byMemory bool
-	frozen   *liveSnapshot
+	rows   []p.Process
+	offset int
+	frozen *liveSnapshot
 }
 
 func (l *liveList) key(key tcell.Key, ch string, s p.ProcessSample) bool {
@@ -25,9 +27,6 @@ func (l *liveList) key(key tcell.Key, ch string, s p.ProcessSample) bool {
 		l.offset--
 	case key == tcell.KeyDown:
 		l.offset++
-	case ch == "m":
-		l.byMemory = !l.byMemory
-		l.offset = 0
 	case ch == " ":
 		if l.frozen == nil {
 			l.frozen = &liveSnapshot{sample: s, rows: l.rows}
@@ -46,7 +45,13 @@ func (l *liveList) draw(c canvas, y int, s p.ProcessSample) {
 	if l.frozen != nil {
 		s, source = l.frozen.sample, l.frozen.rows
 	}
-	rows := sortedProcesses(source, l.byMemory)
+	rows := slices.Clone(source)
+	slices.SortFunc(rows, func(a, b p.Process) int {
+		if order := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); order != 0 {
+			return order
+		}
+		return cmp.Compare(a.PID, b.PID)
+	})
 	parents := make(map[int]string, len(rows))
 	for _, r := range rows {
 		parents[r.PID] = r.Name
@@ -75,19 +80,10 @@ func (l *liveList) draw(c canvas, y int, s p.ProcessSample) {
 		c.put(cpu, line, cyan, fmt.Sprintf("%11s", number(r.CPU, 1, "%")))
 		c.put(cpu+12, line, violet, fmt.Sprintf("%10s", memorySize(r.RSS)))
 	}
-	order, action := "CPU", "Pause"
-	if l.byMemory {
-		order = "RAM"
-	}
+	action := "Pause"
 	if l.frozen != nil {
 		action = "Resume"
 	}
-	c.put(1, c.h-2, muted, "UP/DOWN Scroll  M Sort ("+order+")  SPACE "+action)
+	c.put(1, c.h-2, muted, "UP/DOWN Scroll  Sorted by Name, PID  SPACE "+action)
 	c.put(1, c.h-1, muted, "LEFT/RIGHT Time  K Peak  L Live  B Back  Q Quit")
-}
-
-func sortedProcesses(source []p.Process, byMemory bool) []p.Process {
-	rows := append([]p.Process(nil), source...)
-	p.SortLiveProcesses(rows, byMemory)
-	return rows
 }

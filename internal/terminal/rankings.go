@@ -61,3 +61,9 @@ func (c canvas) rankTable(x, y int, table ranking) {
 		c.put(pid+17, line, violet, fmt.Sprintf("%10s", memorySize(r.RSS)))
 	}
 }
+
+func sortedProcesses(source []p.Process, byMemory bool) []p.Process {
+	rows := append([]p.Process(nil), source...)
+	p.SortLiveProcesses(rows, byMemory)
+	return rows
+}
