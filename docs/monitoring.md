@@ -25,7 +25,7 @@ Use a large turquoise-to-purple wordmark on wide screens and a compact title in 
 
 ## Process rankings (source builds after alpha.1)
 
-The Linux collector identifies its own PID during the existing process scan and shows up as `pulsar-collector` in the regular process list. It competes for ranking slots like every other process. The pulse between the SSH address and connection status is decorative.
+The Linux collector identifies its own PID during the existing process scan and shows up as `pulsar-collector` in the regular process list. It competes for ranking slots like every other process.
 
 The overview stacks the ten CPU leaders above the ten resident memory (RAM) leaders. Each row shows the process name, PID, CPU share and memory. At 104 columns by 24 rows both lists fit beside the host metrics. When space is limited, **T** cycles through the ranking pages.
 

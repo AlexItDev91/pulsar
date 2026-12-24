@@ -24,7 +24,13 @@ func TestProfileHeaderResizesWithTerminal(t *testing.T) {
 		for y := 0; y <= len(logo)+1; y++ {
 			var line strings.Builder
 			for x := 0; x < width; x++ {
-				r, _, _, _ := s.GetContent(x, y)
+				r, _, style, _ := s.GetContent(x, y)
+				if !d.ASCII && y == len(logo)+1 && r != ' ' {
+					fg, _, _ := style.Decompose()
+					if fg != tcell.NewHexColor(amber) {
+						t.Fatalf("expected gold at column %d, got %v", x, fg)
+					}
+				}
 				line.WriteRune(r)
 			}
 			if !d.ASCII && y < len(logo) && !strings.HasPrefix(line.String(), "  "+logo[y]) {
@@ -33,8 +39,8 @@ func TestProfileHeaderResizesWithTerminal(t *testing.T) {
 			if !d.ASCII && y == len(logo) && strings.TrimSpace(line.String()) != "" {
 				t.Fatal("missing space below logo")
 			}
-			if !d.ASCII && y == len(logo)+1 && width >= 80 && len(d.Profile.Node) < 20 && !strings.Contains(line.String(), "╱") {
-				t.Fatal("missing pulse after address")
+			if !d.ASCII && y == len(logo)+1 && strings.ContainsAny(line.String(), "╱╲─") {
+				t.Fatal("unexpected decoration in server row")
 			}
 			out.WriteString(line.String() + "\n")
 		}

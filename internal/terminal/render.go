@@ -236,7 +236,9 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	profile := d.Profile.label()
 	if y > 1 && profile != "" {
 		y++ // Leave one empty line below the full logo.
-		c.serverLine(y, side, profile, state)
+		end := side - margin - len(state)
+		c.put(margin, y, amber, fitLabel(profile, end-2*margin, c.ascii))
+		c.put(end, y, amber, state)
 		y++
 	} else {
 		right := side - margin - len(state)
@@ -483,33 +485,4 @@ func (d *Dashboard) hostHelp(c canvas, paused bool) {
 		help = "SPACE Resume   Q Quit"
 	}
 	c.put(2, c.h-1, muted, help)
-}
-
-// The pulse is a static separator. It does not represent a metric.
-func (c canvas) serverLine(y, width int, profile, state string) {
-	const margin = 2
-	end := width - margin - len(state)
-	label := fitLabel(profile, end-2*margin, c.ascii)
-	name, addr, ok := strings.Cut(label, " / ")
-	c.put(margin, y, white, name)
-	if ok {
-		x := margin + utf8.RuneCountInString(name)
-		c.put(x, y, muted, " / ")
-		c.put(x+3, y, cyan, addr)
-	}
-	left := margin + utf8.RuneCountInString(label) + margin
-	space := end - margin - left
-	const beat = "╱╲─╲╱─╱╲"
-	if space >= utf8.RuneCountInString(beat)+4 {
-		pad := (space - utf8.RuneCountInString(beat)) / 2
-		c.put(left, y, 0x35485f, strings.Repeat("─", pad))
-		c.put(left+pad, y, cyan, beat)
-		rest := left + pad + utf8.RuneCountInString(beat)
-		c.put(rest, y, 0x35485f, strings.Repeat("─", end-margin-rest))
-	}
-	col := int32(amber)
-	if state == "LIVE" {
-		col = green
-	}
-	c.put(end, y, col, state)
 }
