@@ -37,6 +37,13 @@ func run() error {
 	ascii := flag.Bool("ascii", false, "use only ASCII terminal glyphs")
 	once := flag.Bool("once", false, "print one validated JSON snapshot and exit")
 	flag.Parse()
+	if flag.NArg() == 1 && flag.Arg(0) == "install-command" {
+		line, err := installCommand()
+		if err == nil {
+			fmt.Println(line)
+		}
+		return err
+	}
 	if (flag.NArg() != 0 && (*demo || *stdin || *socket != "")) || (*demo && (*stdin || *socket != "")) || (*stdin && *socket != "") {
 		return fmt.Errorf("select one source: --demo, --stdin or --socket PATH")
 	}

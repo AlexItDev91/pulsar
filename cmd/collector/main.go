@@ -26,6 +26,7 @@ func run() error {
 	path := flag.String("socket", stream.DefaultSocket, "Unix socket in an existing private directory")
 	stdout := flag.Bool("stdout", false, "write snapshots directly to stdout instead of serving a socket")
 	docker := flag.String("docker", "", "optional Docker Engine Unix socket path")
+	groupSocket := flag.Bool("group-socket", false, "allow the service group to read the live stream")
 	flag.Parse()
 	if !p.ValidLabel(*name) {
 		return fmt.Errorf("invalid host ID")
@@ -40,6 +41,11 @@ func run() error {
 			return e
 		}
 		defer l.Close()
+		if *groupSocket {
+			if e = os.Chmod(*path, 0660); e != nil {
+				return e
+			}
+		}
 		go func() { done <- hub.Serve(ctx, l) }()
 	}
 	var host observe.Host
