@@ -72,3 +72,15 @@ func TestClientOptions(t *testing.T) {
 		}
 	}
 }
+
+func TestProfileReservesInstallCommand(t *testing.T) {
+	v := example(t)
+	v.ID = "install-command"
+	if v.Validate() == nil {
+		t.Fatal("accepted a profile ID intercepted by the installer command")
+	}
+	v.ID = "install-command-lab"
+	if err := v.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
