@@ -25,7 +25,7 @@ func public(t *testing.T) string {
 	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(k)))
 }
 func example(t *testing.T) Profile {
-	return Profile{ID: "eu-main", Host: "main.example.invalid", Port: 22, Node: "node1", Environment: "test", Identity: public(t), HostKey: public(t)}
+	return Profile{ID: "eu-main", Host: "main.example.invalid", Port: 22, Node: "node1", Identity: public(t), HostKey: public(t)}
 }
 func TestValidation(t *testing.T) {
 	v := example(t)
@@ -33,7 +33,7 @@ func TestValidation(t *testing.T) {
 		t.Fatal("valid profile")
 	}
 	for _, change := range []func(*Profile){
-		func(p *Profile) { p.Host = "-proxy" }, func(p *Profile) { p.Host = "a\nb" }, func(p *Profile) { p.ID = "../a" }, func(p *Profile) { p.Port = 0 }, func(p *Profile) { p.Node = "" }, func(p *Profile) { p.Environment = "\033[2J" },
+		func(p *Profile) { p.Host = "-proxy" }, func(p *Profile) { p.Host = "a\nb" }, func(p *Profile) { p.ID = "../a" }, func(p *Profile) { p.Port = 0 }, func(p *Profile) { p.Node = "" },
 		func(p *Profile) { p.Identity = p.HostKey }, func(p *Profile) { p.Identity = "not a key" }, func(p *Profile) { p.HostKey += "\n" + p.HostKey },
 	} {
 		p := v
@@ -86,5 +86,32 @@ func TestProfileReservesInstallCommand(t *testing.T) {
 	v.ID = "install-command-lab"
 	if err := v.Validate(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestLegacyEnvironmentIsReadOnly(t *testing.T) {
+	store := Store{Dir: filepath.Join(t.TempDir(), "profiles")}
+	v := example(t)
+	if err := store.Save(v); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(store.Dir, v.ID+".json")
+	data, err := os.ReadFile(path)
+	if err != nil || strings.Contains(string(data), "Environment") {
+		t.Fatal("unexpected environment in new profile", err)
+	}
+	for _, field := range []string{"Environment", "Unrecognized"} {
+		raw := strings.Replace(string(data), "{", "{\""+field+"\":\"production\",", 1)
+		if err := os.WriteFile(path, []byte(raw), 0600); err != nil {
+			t.Fatal(err)
+		}
+		list, err := store.List()
+		if field == "Environment" {
+			if err != nil || len(list) != 1 || list[0] != v {
+				t.Fatal("legacy profile failed to load", err)
+			}
+		} else if err == nil {
+			t.Fatal("accepted unknown field")
+		}
 	}
 }

@@ -32,3 +32,17 @@ func TestAutoloadConsent(t *testing.T) {
 		t.Fatal("no consent")
 	}
 }
+
+func TestServerSelectionShowsNodeAndAddress(t *testing.T) {
+	var out bytes.Buffer
+	list := []access.Profile{{ID: "office", Node: "web-01", Host: "192.0.2.10", Port: 22}, {ID: "lab", Node: "web-02", Host: "2001:db8::1", Port: 2222}}
+	_, err := choose(list, "", promptFor(strings.NewReader("1\n"), &out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"office", "web-01", "192.0.2.10", "web-02", "[2001:db8::1]:2222"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatal(out.String())
+		}
+	}
+}
