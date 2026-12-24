@@ -5,9 +5,8 @@ The client and server programs share one Go module at `github.com/AlexItDev91/pu
 ```text
 Workstation                     Linux server
 pulsar ─── SSH ──────────────► exporter ◄── Unix socket ── collector
-          read-only                                         │
-                                    checks and events ──────┼─► alerts
-                                                            └─► local policy → recover
+          read-only
+                                optional host checks ──────► Telegram
 ```
 
 The SSH arrow shows which side opens the connection. Snapshots travel from the server to the client. The viewing protocol accepts no control commands. Installing the client grants no administrative privileges. Installing the agent requires no changes to the monitored applications.
@@ -20,26 +19,21 @@ The SSH arrow shows which side opens the connection. Snapshots travel from the s
 
 ## 2. Collection and delivery
 
-- [ ] Separate Linux, Docker, and application data collection from health evaluation and presentation. Continue monitoring the host when Docker is absent.
+- [ ] Separate Linux and Docker data collection from health evaluation and presentation. Continue monitoring the host when Docker is absent.
 - [ ] Share one snapshot across viewers and send numbered updates. Test container restarts, counter resets, shared volumes, and gaps after a disconnect.
-- [ ] Collect task start and finish times, poll outcomes, the age of the oldest ready job, and the number of pending jobs. Distinguish an empty successful poll from a missing report. Exclude job payloads.
 - [x] Implement [restricted SSH access](access.md) for the alpha.
 - [ ] Run acceptance checks on all three client platforms. Verify that two devices can be enrolled and revoked independently.
 
-## 3. Checks and alerts
+## 3. Host health and alerts
 
-- [ ] Define the applicable subjects, required observations, and violation condition for each check. Implement independently selectable strategies behind a shared interface. Test violations, healthy cases, and incomplete evidence separately.
-- [ ] Evaluate process liveness, dependency readiness, and actual progress separately. Configure thresholds and how long a condition must persist per host and service.
-- [ ] Group related signals into incidents. Include the affected resource, time, observed value, threshold, impact, and actions taken. Support acknowledgments, time-limited maintenance windows, and recovery notices.
-- [ ] Send a periodic heartbeat to an external monitor. Verify independent alert delivery when the entire host goes offline and when the primary notification channel fails.
+- [x] Share on-demand sampling across viewers. Stop full collection after the last disconnect.
+- [x] Separate [host health](health.md) checks, incident state and optional Telegram delivery from viewing. Cover root disk capacity, inodes, pressure, OOM kills and reboot detection.
+- [ ] Add independent checks for additional filesystems, unexpected read-only transitions and confirmed device I/O errors.
+- [ ] Verify Telegram with an isolated channel, including reboot, delivery outage and credential rotation. Validate fixed thresholds against actual host workloads.
 
-## 4. Limited recovery
+The host is observation-only. Application health, service supervision, remediation and external availability monitoring are outside Pulsar.
 
-- [ ] Start in observation-only mode. Leave exited processes to their service supervisor. For a suspected hang, check local health, dependency availability, and maintenance status.
-- [ ] Allow only predefined actions on specific services. Exclude forced restarts of data stores and one-off jobs. Recheck the instance ID immediately before acting.
-- [ ] Preserve retry limits across reboots. Block intervention when observations are stale or a deployment or data restore is in progress. Notify the operator if recovery fails.
-
-## 5. Packaging and acceptance
+## 4. Packaging and acceptance
 
 - [x] Build pinned installers and clients for the [public alpha](alpha.md).
 - [ ] Complete acceptance testing for [installation with and without Ansible](installation.md). Cover repeat runs, rebooting offline, upgrades, and rollback.

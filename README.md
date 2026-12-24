@@ -2,7 +2,9 @@
 
 Pulsar monitors Linux servers from the terminal. It runs directly on the host without Docker. A local collector tracks CPU, memory, disk usage, disk I/O and network traffic. A read-only SSH client displays the results on macOS, Windows or Linux. Container metrics are optional.
 
-**Status — public alpha for disposable test machines.** [Download v0.1.0-alpha.1](https://github.com/AlexItDev91/pulsar/releases/tag/v0.1.0-alpha.1) and follow the [verification and SSH setup guide](docs/alpha.md). The collector runs under systemd. Alerts, application monitoring and automatic recovery remain planned.
+**Status — public alpha for disposable test machines.** [Download v0.1.0-alpha.1](https://github.com/AlexItDev91/pulsar/releases/tag/v0.1.0-alpha.1) and follow the [verification and SSH setup guide](docs/alpha.md). The collector runs under systemd. The published alpha.1 build has no alerts.
+
+**Source builds** share a full snapshot every 2.5 seconds while connected. With no viewers the collector waits. Optional [Telegram host health alerts](docs/health.md) run independently every 30 seconds. Pulsar never restarts workloads or checks websites.
 
 Run `pulsar install-command` on a verified release client. Paste the output into the Linux server console. After installation, run `sudo /opt/pulsar/current/installer authorize` there and `pulsar server add` on the workstation. Use a dedicated viewing key. Docker monitoring requires an explicit opt-in.
 
@@ -58,8 +60,8 @@ For Docker Desktop on macOS, the socket may be at `$HOME/.docker/run/docker.sock
 
 1. An administrator installs the server components with one command in a Linux terminal or through Ansible.
 2. An operator registers a public key for read-only access and verifies the server’s identity through a trusted channel.
-3. The operator runs `pulsar`, selects a server, and opens the overview. From there, they can inspect a project, container, or background task.
-4. When the client exits, the agent continues collecting metrics and sending alerts. A separate local policy controls automatic recovery.
+3. The operator runs `pulsar`, selects a server, and opens the overview. From there, they can inspect processes, projects and containers.
+4. When the last client exits, full sampling stops. Only explicitly enabled host health checks continue.
 
 ## Documentation
 

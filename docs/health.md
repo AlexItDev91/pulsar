@@ -10,3 +10,43 @@ Pulsar observes Linux host health. It never cleans storage, restarts workloads o
 4. Extend coverage to additional local mounts, unexpected transitions to read-only on writable filesystems, confirmed block I/O errors, kernel OOM kills, sustained memory pressure and host reboots. Distinguish missing counters from zero, boot ID changes from service restarts and intentional read-only mounts from failures. Do not infer errors from throughput or memory occupancy.
 
 Without viewers or configured alerts there is no periodic metric collection. The socket listener stays available. A local probe counts as a viewer. Pausing the UI keeps its connection open. An SSH exporter can take another write to notice a disconnect. The first sample after idle has no interval rates. Only sampled process rankings from the last five minutes are eligible for replay. Idle gaps cannot be reconstructed. Direct stdout streaming counts as continuous demand.
+
+## Enable Telegram on the server
+
+Source builds only. The published alpha.1 installer does not include these features. Use a packaged Linux build from this revision on a test host with systemd 247 or newer, trusted CA certificates, DNS and outbound HTTPS to api.telegram.org. No inbound port or client configuration is required. This is optional and separate from SSH enrollment.
+
+1. Create a dedicated bot with [@BotFather](https://t.me/BotFather) using `/newbot`. Keep its token private. Create a private alerts channel and grant the bot administrator permission to [post messages](https://core.telegram.org/bots/api#chatmemberadministrator). Grant no unrelated permissions.
+2. Obtain the numeric channel ID from your trusted Telegram tooling. For a private channel with a copied post link of the form `https://t.me/c/1234567890/42`, the ID is typically `-1001234567890`. Verify the destination through the test below. A public channel can also use its @username. Prefer a private channel with a stable numeric ID.
+3. On the server, in a trusted interactive terminal, run the installed wizard.
+
+   ```sh
+   sudo /opt/pulsar/current/installer telegram
+   ```
+
+4. Enter the channel ID, then paste the token at the hidden prompt. Never put it in a command, client profile, support chat or screenshot. Type `TEST` to send one [Telegram message](https://core.telegram.org/bots/api#sendmessage) with the OS hostname. Check the actual channel before typing `ENABLE`. Canceling or failing the test leaves the previous configuration in place.
+5. Check the service and journal. Verify both after upgrading. Rerun the same wizard to rotate credentials. Revoke a compromised token through BotFather.
+
+   ```sh
+   sudo systemctl status pulsar-alerts
+   sudo journalctl -u pulsar-alerts -n 30
+   ```
+
+Disable periodic checks and delivery with `sudo systemctl disable --now pulsar-alerts`. This retains local settings and incident state. Use `sudo systemctl enable --now pulsar-alerts` to resume. Stop and disable before rolling back to a build without alert support. After switching compatible builds, restart the enabled alerts service to load the new code.
+
+The installer stores the token and destination in plaintext in root-owned `/etc/pulsar/telegram.json` (0600). Protect backups accordingly. The dedicated service receives a private copy through [systemd credentials](https://man7.org/linux/man-pages/man5/systemd.exec.5.html). The collector, exporter and viewing client have no access to it. Telegram receives the OS hostname, timestamps and affected system metrics. No process arguments, Docker metadata or SSH credentials are sent.
+
+## Current rules and limits
+
+| Observation | Trigger | Recovery |
+|---|---|---|
+| Available blocks on / (unprivileged allocation) | Warning below 15%, critical below 5% | Above 20% |
+| Free inodes on / | Warning below 15%, critical below 5% | Above 20% |
+| Linux [memory PSI](https://docs.kernel.org/accounting/psi.html) | Full stall avg60 at least 10% | Below 10% |
+| Kernel oom_kill counter | Increase within one observed boot | One event |
+| Boot ID | Change from saved baseline | One informational event |
+
+These are initial fixed thresholds. Space and inode incidents retain their highest severity until recovery. The first valid observation establishes each counter baseline. Missing metrics cannot clear an incident. A service restart alone does not count as a reboot. Only the root filesystem is covered. Separate data volumes, I/O errors and read-only transitions are still pending.
+
+Send at detection or escalation, repeat an unresolved condition after 30 minutes and report recovery once. No one-second incident mode. The service batches concurrent alerts, keeps the latest pending alert and recovery per rule, and retries on subsequent checks subject to Telegram backoff. Repeated events during outages can coalesce. A failed delivery never disables monitoring. Check the journal if the bot goes silent.
+
+Only changed state is written to the private systemd state directory for pulsar-alerts. The file contains incident data and baselines, no token. Delivery is best effort. A crash between acceptance and saving state can duplicate a message. If the disk is full, delivery is still attempted but state may be lost after restart. An offline server cannot deliver its own outage alert.

@@ -87,7 +87,7 @@ Key management references include [OpenSSH and FIDO](https://man.openbsd.org/ssh
 
 ## Privilege separation
 
-Run the collector, exporter, local recovery process, and client separately. The client only receives data. Recovery runs under local server policy even when the workstation is off. The network stream cannot trigger restarts, change thresholds, silence alerts, or deploy software. Keep the Docker socket away from the exporter, including read-only mounts. Limit connections and resource use per stream. Exporter failure must leave collection, external alerts, and applications running.
+Run the collector, exporter, optional health service, and client separately. The client only receives data. Configured host checks continue when the workstation is off. The network stream cannot trigger restarts, change thresholds, silence alerts, or deploy software. Keep the Docker socket away from the exporter, including read-only mounts. Limit connections and resource use per stream. Exporter failure must leave other sessions, health alerts and applications running.
 
 ## Device loss and key rotation
 
@@ -101,5 +101,5 @@ Run the collector, exporter, local recovery process, and client separately. The 
 - [ ] With test data, confirm rejection of a wrong host key before requesting a signature, a modified profile with unsafe permissions, and a client missing a required feature. Verify that configuration, diagnostics, and configuration backups contain no secrets.
 - [ ] Test zero, one, and multiple profiles, selection without background logins, switching, exit, sleep, and network recovery. Ensure streams never mix.
 - [ ] In isolation with test keys, verify authorized access, missing agents, expired credentials, revocation, and host replacement. Failure must never trigger a password prompt or selection of another key.
-- [ ] Check effective client and server settings for the viewing account. Verify that only the metrics stream is available and the recovery process is inaccessible. Check administrative access separately.
+- [ ] Check effective client and server settings for the viewing account. Verify that only the metrics stream is available and Telegram credentials are inaccessible. Check administrative access separately.
 - [ ] Use fixtures for valid, incomplete, oversized, and incompatible reports. Verify safe text rendering and secret exclusion. Compare resource use with one viewer, multiple viewers, a slow client, and no connection.

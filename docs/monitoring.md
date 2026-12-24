@@ -9,7 +9,7 @@ Proposed layout for a Unicode terminal. All readings are fictional.
  ██       ██   ██  ██            ██  ██   ██  ██  ▜█▙
  ██       ▝█████▘  ███████  ▐█████▘  ██   ██  ██   ██
 
- eu-main      uptime 2d 04h        ● LIVE      1s
+ eu-main      uptime 2d 04h        ● LIVE      2.5s
  CPU   ━━━━━┄┄┄┄┄┄┄  42%       ▂▂▁▂▅▆▄▃▂▃▃▅▇▅▃
  RAM   ━━━━━━━┄┄┄┄┄  58%       ▃▃▃▄▄▄▄▄▄▅▅▅▄▄▄
  DISK  ━━━┄┄┄┄┄┄┄┄┄  25%       120 GiB free
@@ -62,7 +62,7 @@ Use Linux counters, [cgroup v2](https://docs.kernel.org/admin-guide/cgroup-v2.ht
 - Avoid double counting across bridges, virtual Ethernet pairs, and external interfaces. Separate external traffic from internal transfers. Label combined traffic when separation is impossible.
 - Use available storage accounting or infrequent, timestamped measurements for layer and volume sizes. Never walk the filesystem every second.
 
-Display colored utilization bars and 30-second sparklines using ▁▂▃▄▅▆▇█ with exact values and units alongside. Label the time window and scale. Use a fixed 0–100% range for host CPU, memory and disk usage. Compute each percentage against the capacity at the time of that sample. Only disk and network transfer rates scale to the visible peak. A dot marks zero utilization, a full block marks 100%, and ↑ (ASCII ^) marks project or container CPU above one logical core. Leave gaps where data is missing. Use turquoise and purple to distinguish input and output. Pair green, amber, and red states with symbols and text. Support `NO_COLOR`, ASCII, resizing, and 80×24 terminals. Offer details by keystroke when space is limited. Redraw only changed lines and restore the cursor and input mode on exit.
+Display colored utilization bars and 30-sample sparklines using ▁▂▃▄▅▆▇█ with exact values and units alongside. Label the time window and scale. Use a fixed 0–100% range for host CPU, memory and disk usage. Compute each percentage against the capacity at the time of that sample. Only disk and network transfer rates scale to the visible peak. A dot marks zero utilization, a full block marks 100%, and ↑ (ASCII ^) marks project or container CPU above one logical core. Leave gaps where data is missing. Use turquoise and purple to distinguish input and output. Pair green, amber, and red states with symbols and text. Support `NO_COLOR`, ASCII, resizing, and 80×24 terminals. Offer details by keystroke when space is limited. Redraw only changed lines and restore the cursor and input mode on exit.
 
 ## Resource budget and data completeness
 
@@ -79,20 +79,8 @@ Also measure p99 latency, throughput, disk and network traffic, and work induced
 
 ### Collect once for all consumers
 
-Read numeric OS and cgroup counters every second. Use Docker events for starts, exits, and state changes. Reconcile the full inventory on startup and after reconnecting. Mark intervals that cannot be verified. Check applications every 10 seconds, spreading requests across the interval. Reuse an existing check result when its meaning and freshness match. Avoid spawning a shell, `docker exec`, or a separate command per sample. Avoid full scans of tables, directories, or logs. Have workers report their own outcomes without making application requests wait for the monitoring network.
+The first viewer starts full collection. All viewers share snapshots at a target interval of 2.5 seconds. The last disconnect ends sampling. Read the [health and Telegram guide](health.md) for background checks and history gaps. Avoid directory walks, shell commands and application probes.
 
-### Delivery
+### Delivery and history
 
-Define a source, unit, precision, interval, and freshness limit for each metric. Preserve every sample at that precision and every received event. Exclude raw requests, job payloads, secrets, and personal data.
-
-The exporter reads a shared stream from a Unix socket and sends it to the client over SSH. Start each session with a numbered snapshot. Follow it with changes and confirmation that unchanged values were measured successfully. Report object removal, counter resets, source restarts, and transitions to `unknown`. Stop rendering when the console closes. Send only availability signals and incidents to the external alerting service.
-
-### Disconnections
-
-If a dedicated archival subscriber is added, track sequence numbers per source and generation. Acknowledge contiguous ranges after storage. Batch updates once per second and send urgent alerts immediately through an independent channel. Retry unacknowledged items and deduplicate them. Bound memory and disk queues using the measured peak byte rate and agreed offline duration.
-
-Slow clients must never block collection. On buffer exhaustion, report the missing range and send a fresh snapshot. The snapshot restores current state while missed events remain visible as a gap. After abrupt shutdown, mark the gap from the last acknowledged position. Block automatic intervention based on incomplete data.
-
-### History
-
-Keep size-limited one-minute aggregates for seven days, including minima, maxima, sample counts, and gaps. Use these aggregates for historical views. Preserve original samples until delivery is acknowledged where acknowledgments apply. Long-term storage of every one-second reading and an external destination for the full stream remain open decisions.
+The exporter reads a shared Unix socket and forwards numbered snapshots over SSH. Each connection starts with the latest active snapshot or a fresh baseline after idle. Slow viewers can skip frames without blocking other clients. Sequence gaps indicate skipped frames. No durable metric archive is maintained. Only the alert service persists incident state.
