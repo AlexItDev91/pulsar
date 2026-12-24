@@ -1,0 +1,9 @@
+/collector
+/collector.exe
+/exporter
+/exporter.exe
+/installer
+/installer.exe
+/pulsar
+/pulsar.exe
+/.bundle.*/
