@@ -2,7 +2,37 @@
 
 Pulsar is a terminal monitor for Linux servers and Docker containers. The design pairs a read-only SSH client for macOS, Windows, and Linux with a Linux agent that watches services and collects metrics even when every terminal is closed.
 
-**Project status — design phase.** This repository currently contains documentation only. The commands, screens, and installation procedures describe the planned first release.
+**Status — local prototype.** You can explore two fictional hosts, collect real Linux metrics, and inspect containers through a local Docker Engine socket. Remote SSH enrollment, alerts, automatic recovery, service installation, and release packages are still planned.
+
+## Try it locally
+
+With Go 1.26 or later, run the terminal demo from the repository root. It opens no network connections.
+
+```sh
+go run ./cmd/pulsar --demo
+```
+
+Use the arrow keys and Enter to inspect a project and a container. Press **b** to go back, **h** for the host, **a** for all containers, **i** to filter for stopped containers, **s** to select a demo server, **Space** to pause the display, and **q** to quit. Use `--ascii` for plain glyphs and set `NO_COLOR` to disable color.
+
+### Local Docker on macOS or Linux
+
+Build both binaries and run the collector from a trusted local account that already has permission to use Docker.
+
+```sh
+go build -o ./collector ./cmd/collector
+go build -o ./pulsar ./cmd/pulsar
+./collector --docker /var/run/docker.sock --stdout | ./pulsar --stdin
+```
+
+For Docker Desktop on macOS, the socket may be at `$HOME/.docker/run/docker.sock`. The prototype uses a local Unix socket directly and does not resolve Docker contexts. Only the collector needs access to the Docker API. It issues read requests, but access to the socket itself is privileged. Do not expose it over a network or grant access to untrusted users. The dashboard can display local project and container names.
+
+### Linux host without Docker
+
+```sh
+./collector --stdout | ./pulsar --stdin
+```
+
+Run the collector on the Linux host for host-level counters. On macOS, Docker metrics are available but Linux host metrics are not. Use [the local testing guide](docs/local.md) for shared snapshots, offline checks, and current measurement limits.
 
 ## How it will work
 

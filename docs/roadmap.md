@@ -1,6 +1,6 @@
 # Pulsar development roadmap
 
-The client and server programs will share one Go module at `github.com/AlexItDev91/pulsar` and ship in separate packages. All milestones are open.
+The client and server programs share one Go module at `github.com/AlexItDev91/pulsar` and will ship in separate packages. The [local prototype](local.md) covers the first milestone and parts of the second. The diagram shows the target design.
 
 ```text
 Workstation                     Linux server
@@ -14,9 +14,9 @@ The SSH arrow shows which side opens the connection. Snapshots travel from the s
 
 ## 1. Protocol and terminal prototype
 
-- [ ] Define the protocol version, host and instance IDs, generation IDs, event sequence numbers, timestamps, units, and freshness. Distinguish unsupported metrics, missing samples, disabled checks, and measured zeros.
-- [ ] Build a synthetic stream to test navigation and [terminal views](monitoring.md). Cover server selection, filtering by issue, pausing, resizing, color-free output, and restoring the terminal on exit.
-- [ ] Test incompatible formats and message size limits. Reject unsupported messages without rendering terminal control sequences.
+- [x] Define the protocol version, host and instance IDs, generation IDs, event sequence numbers, timestamps, units, and freshness. Distinguish unsupported metrics, missing samples, disabled checks, and measured zeros.
+- [x] Build a synthetic stream to test navigation and [terminal views](monitoring.md). Cover server selection, filtering by issue, pausing, resizing, color-free output, and restoring the terminal on exit.
+- [x] Test incompatible formats and message size limits. Reject unsupported messages without rendering terminal control sequences.
 
 ## 2. Collection and delivery
 
