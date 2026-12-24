@@ -1,0 +1,37 @@
+#!/bin/sh
+# Local verification. Use --linux-root separately for the installer chroot tests.
+set -eu
+cd "$(dirname "$0")/.."
+
+if [ "$#" -eq 1 ] && [ "$1" = --linux-root ]; then
+  binary=$(mktemp "${TMPDIR:-/tmp}/pulsar-installer-test.XXXXXXXX")
+  trap 'rm -f "$binary"' EXIT
+  GOOS=linux CGO_ENABLED=0 go test -c -cover -o "$binary" ./cmd/installer
+  # Only the test executable enters the container. No host mounts or network.
+  docker run --rm --pull=never --network none --user 0:0 -i alpine:latest sh -ec '
+    cat >/tmp/installer.test
+    chmod 700 /tmp/installer.test
+    mkdir /tmp/coverage
+    exec /tmp/installer.test -test.v -test.gocoverdir=/tmp/coverage -test.coverprofile=/tmp/cover.out
+  ' < "$binary"
+  exit 0
+fi
+if [ "$#" -ne 0 ]; then
+  echo "Usage: sh packaging/verify.sh [--linux-root]" >&2
+  exit 2
+fi
+
+unformatted=$(gofmt -l .)
+if [ -n "$unformatted" ]; then
+  printf 'Run gofmt on these files:\n%s\n' "$unformatted" >&2
+  exit 1
+fi
+go mod verify
+for os in linux darwin windows; do
+  for arch in amd64 arm64; do
+    GOOS=$os GOARCH=$arch CGO_ENABLED=0 go vet ./...
+  done
+done
+go test ./...
+go test -race ./...
+go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
