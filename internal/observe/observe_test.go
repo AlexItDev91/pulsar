@@ -1,0 +1,75 @@
+package observe
+
+import (
+	"context"
+	"fmt"
+	p "github.com/AlexItDev91/pulsar/internal/protocol"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+func TestHostCounters(t *testing.T) {
+	a := parseCPU("cpu 10 0 20 70 0 0 0 0 4 0\ncpu0 0")
+	b := parseCPU("cpu 20 0 30 90 0 0 0 0 8 0")
+	if cpuLoad(a, b) != p.Value(50) || cpuLoad(b, a).State != p.Unknown {
+		t.Fatal(a, b)
+	}
+	m := parseMemory("MemTotal: 1024 kB\nMemAvailable: 256 kB\n")
+	if m.Memory.N != 768*1024 || m.Capacity.N != 1024*1024 {
+		t.Fatal(m)
+	}
+	if parseMemory("MemTotal: 5 kB").Memory.State != p.Unknown {
+		t.Fatal("missing memory")
+	}
+	if rate(10, 30, 2*time.Second) != p.Value(10) || rate(21, 4, time.Second).State != p.Unknown {
+		t.Fatal("counter delta")
+	}
+}
+func TestDockerSnapshots(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/version":
+			fmt.Fprint(w, `{"ApiVersion":"1.45"}`)
+		case "/v1.45/containers/json":
+			fmt.Fprint(w, `[{"Id":"abc123","Names":["/worker"],"Labels":{"com.docker.compose.project":"office"},"State":"running"},{"Id":"dead1","Names":["/old"],"State":"exited"}]`)
+		case "/v1.45/containers/abc123/stats":
+			if r.URL.Query().Get("one-shot") != "true" {
+				t.Error("blocking stats")
+			}
+			fmt.Fprint(w, `{"memory_stats":{"usage":123,"limit":500},"networks":{"eth0":{"rx_bytes":20,"tx_bytes":2}},"cpu_stats":{"cpu_usage":{"total_usage":1500000000}}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	d := &Docker{client: server.Client(), base: server.URL}
+	f := p.New("node", "boot", 1)
+	d.Sample(context.Background(), &f)
+	if f.Docker != p.OK || len(f.Items) != 2 {
+		t.Fatal(f)
+	}
+	var seen bool
+	for _, i := range f.Items {
+		if i.Running {
+			seen = i.Project == "office" && i.Name == "worker" && i.Metrics.Memory.N == 123 && i.Metrics.RX.State == p.Unknown
+		}
+	}
+	if !seen {
+		t.Fatal(f.Items)
+	}
+	f2 := p.New("node", "boot", 2)
+	d.Sample(context.Background(), &f2)
+	for _, i := range f2.Items {
+		if i.Running && i.Metrics.RX != p.Value(0) {
+			t.Fatal(i)
+		}
+	}
+	server.Close()
+	f3 := p.New("node", "boot", 3)
+	d.Sample(context.Background(), &f3)
+	if f3.Docker != p.Unknown || len(f3.Items) > 0 {
+		t.Fatal("stale inventory")
+	}
+}
