@@ -140,8 +140,14 @@ func (c canvas) gauge(y int, g hostGauge) {
 	label, n, limit := g.label, g.used, g.limit
 	col := g.severity.color(g.normal)
 	c.put(2, y, g.severity.color(white), label)
-	desc := number(n, 1, "%")
-	if label != "CPU" {
+	var desc string
+	if label == "CPU" {
+		display := n
+		if n.State == p.OK && n.N < 100 {
+			display.N = math.Floor(n.N*10) / 10
+		}
+		desc = number(display, 1, "%")
+	} else {
 		desc = number(n, gib, " GiB") + " / " + number(limit, gib, " GiB")
 	}
 	if n.State == p.OK && limit.State == p.OK && limit.N > 0 {
@@ -150,11 +156,20 @@ func (c canvas) gauge(y int, g hostGauge) {
 		if c.ascii {
 			full, empty = "#", "."
 		}
-		filled := int(math.Round(16 * ratio))
-		c.put(9+filled, y, muted, strings.Repeat(empty, 16-filled))
+		const width = 16
+		filled := int(math.Round(width * ratio))
+		if ratio < 1 {
+			filled = min(filled, width-1)
+		}
+		c.put(9+filled, y, muted, strings.Repeat(empty, width-filled))
 		c.put(9, y, col, strings.Repeat(full, filled))
 		if label != "CPU" {
-			c.put(26, y, col, fmt.Sprintf("%3.0f%%", 100*ratio))
+			percent := int(100 * ratio)
+			// Multiplying a ratio such as 0.29 by 100 can land just below 29.
+			if float64(percent+1)/100 <= ratio {
+				percent++
+			}
+			c.put(26, y, col, fmt.Sprintf("%3d%%", percent))
 		}
 	}
 	c.put(32, y, col, desc)
