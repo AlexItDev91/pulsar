@@ -39,6 +39,14 @@ func TestDashboard(t *testing.T) {
 	press := func(key tcell.Key, ch rune) { d.Key(tcell.NewEventKey(key, ch, tcell.ModNone)) }
 	typeKey := func(ch rune) { press(tcell.KeyRune, ch) }
 	expect(80, 24, "PULSAR")
+	for _, width := range []int{60, 80, 100} {
+		screen := show(width, 24)
+		for _, action := range []string{"ENTER Open", "B Back", "A All", "I Issues", "H Host", "P Processes", "SPACE Pause", "Q Quit", "S Servers"} {
+			if !strings.Contains(screen, action) {
+				t.Errorf("missing %q at width %d", action, width)
+			}
+		}
+	}
 	press(tcell.KeyEnter, 0)
 	expect(80, 24, "worker")
 	press(tcell.KeyEnter, 0)
