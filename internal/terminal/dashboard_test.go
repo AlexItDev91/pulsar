@@ -47,6 +47,19 @@ func TestDashboard(t *testing.T) {
 			}
 		}
 	}
+	typeKey('P')
+	for _, width := range []int{60, 80, 120} {
+		for _, label := range []string{"PPID", "Parent", "Process CPU", "RSS", "idle-task", "K Peak"} {
+			expect(width, 16, label)
+		}
+	}
+	typeKey('k')
+	expect(60, 16, "Host CPU")
+	expect(60, 16, "Top Process")
+	expect(60, 16, "Proc CPU")
+	typeKey('l')
+	expect(80, 24, "idle-task")
+	typeKey('b')
 	press(tcell.KeyEnter, 0)
 	expect(80, 24, "worker")
 	press(tcell.KeyEnter, 0)
