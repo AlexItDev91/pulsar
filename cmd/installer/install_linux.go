@@ -9,7 +9,6 @@ import (
 	"net"
 	"os"
 	"os/exec"
-	"strings"
 	"time"
 
 	"github.com/AlexItDev91/pulsar/internal/protocol"
@@ -225,37 +224,26 @@ func install(node string, docker bool) error {
 			return e
 		}
 	}
-	if info, err := os.Lstat(unitPath); err == nil && !info.Mode().IsRegular() {
-		return errors.New("expected a regular collector unit file")
-	} else if err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	old, e := os.ReadFile(unitPath)
-	if e != nil && !os.IsNotExist(e) {
+	update, e := inspectUnit(unitPath, desired)
+	if e != nil {
 		return e
-	}
-	if e == nil {
-		if !strings.HasPrefix(string(old), "[Unit]\nDescription=Pulsar metrics collector\n") {
-			return errors.New("unmanaged unit")
-		}
-		// Preserve the node ID and privileges across upgrades.
-		if string(old) != desired {
-			return errors.New("installed options differ. Repeat the original --name and --docker settings")
-		}
 	}
 	current, err := os.Readlink(root + "/current")
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	if current == "releases/"+version && len(old) > 0 && healthy(node, docker) == nil && exec.Command("systemctl", "is-enabled", "--quiet", service).Run() == nil {
+	if current == "releases/"+version && string(update.previous) == desired && healthy(node, docker) == nil && exec.Command("systemctl", "is-enabled", "--quiet", service).Run() == nil {
 		fmt.Println("Already running", version, node)
 		return nil
 	}
-	if e = write(unitPath, []byte(desired), 0644); e != nil {
-		return e
+	var prior serviceState
+	if update.previous != nil {
+		prior, e = priorState(service)
+		if e != nil {
+			return e
+		}
 	}
-	created, e := os.Lstat(unitPath)
-	if e != nil {
+	if e = update.apply(); e != nil {
 		return e
 	}
 	e = activate(root, version, func() error {
@@ -274,13 +262,22 @@ func install(node string, docker bool) error {
 		return errors.New("collector readiness check failed")
 	})
 	if e != nil {
-		if len(old) > 0 && current != "" {
-			return errors.Join(e, write(unitPath, old, 0644), command("systemctl", "daemon-reload"), command("systemctl", "restart", service))
+		if update.previous == nil {
+			return errors.Join(e, rollbackFirstUnit(unitPath, update.created, desired))
 		}
-		if len(old) == 0 && current == "" {
-			return errors.Join(e, rollbackFirstUnit(unitPath, created, desired))
+		stopErr := command("systemctl", "stop", service)
+		if !prior.enabled {
+			e = errors.Join(e, command("systemctl", "disable", service))
 		}
-		return errors.Join(e, command("systemctl", "stop", service))
+		restoreErr := update.restore()
+		e = errors.Join(e, stopErr, restoreErr)
+		if prior.active && current != "" && stopErr == nil && restoreErr == nil {
+			if restored, linkErr := os.Readlink(root + "/current"); linkErr != nil || restored != current {
+				return errors.Join(e, errors.New("previous release was not restored"), linkErr)
+			}
+			e = errors.Join(e, command("systemctl", "restart", service))
+		}
+		return e
 	}
 	fmt.Println("Collector ready:", node, version)
 	fmt.Println("SSH and alerts unchanged. Run /opt/pulsar/current/installer authorize to enroll a viewer or /opt/pulsar/current/installer telegram for optional health alerts.")
@@ -301,32 +298,10 @@ func healthy(node string, docker bool) error {
 }
 
 func rollbackFirstUnit(path string, created os.FileInfo, desired string) error {
-	check := func() error {
-		info, err := os.Lstat(path)
-		if err != nil {
-			return err
-		}
-		if !info.Mode().IsRegular() || !os.SameFile(created, info) || info.Mode() != created.Mode() || !info.ModTime().Equal(created.ModTime()) {
-			return errors.New("collector unit changed during installation")
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if string(data) != desired {
-			return errors.New("collector unit contents changed during installation")
-		}
-		return nil
-	}
-	if err := check(); err != nil {
+	u := unitUpdate{path: path, created: created, desired: desired}
+	if err := u.check(); err != nil {
 		return err
 	}
 	stopErr := command("systemctl", "stop", service)
-	if err := check(); err != nil {
-		return errors.Join(stopErr, err)
-	}
-	if err := os.Remove(path); err != nil {
-		return errors.Join(stopErr, err)
-	}
-	return errors.Join(stopErr, command("systemctl", "daemon-reload"))
+	return errors.Join(stopErr, u.restore())
 }

@@ -55,7 +55,7 @@ esac
 					t.Fatal(err)
 				}
 			}
-			if err := activateTelegram(path, []byte("new"), old); err == nil {
+			if err := testAlertUnit(t, dir, old).activateTelegram(path, []byte("new"), old); err == nil {
 				t.Fatal("expected activation failure")
 			}
 			calls, _ := os.ReadFile(path + ".calls")
@@ -65,6 +65,9 @@ esac
 			}
 			if strings.Contains(string(calls), "disable\n") == tc.enabled {
 				t.Errorf("wrong boot restoration: %s", calls)
+			}
+			if tc.first && !exists(filepath.Join(dir, alertService)) {
+				t.Error("missing managed unit for retry")
 			}
 			if tc.first && exists(path) {
 				t.Error("left new token")
@@ -115,7 +118,7 @@ esac
 			if err := os.WriteFile(path, old, 0600); err != nil {
 				t.Fatal(err)
 			}
-			err := activateTelegram(path, []byte("new"), old)
+			err := testAlertUnit(t, dir, old).activateTelegram(path, []byte("new"), old)
 			if (err != nil) != tc.wantErr {
 				t.Errorf("unexpected activation result: %v", err)
 			}
@@ -129,4 +132,19 @@ esac
 			}
 		})
 	}
+}
+
+func testAlertUnit(t *testing.T, dir string, old []byte) unitUpdate {
+	t.Helper()
+	path := filepath.Join(dir, alertService)
+	if old != nil {
+		if err := write(path, []byte(alertUnit), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	u, err := inspectUnit(path, alertUnit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u
 }

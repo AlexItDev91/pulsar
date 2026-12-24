@@ -50,17 +50,76 @@ esac
 	if err := os.WriteFile(filepath.Join(dir, "systemctl"), []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	previous := strings.Replace(alertUnit, "PrivateTmp=yes\n", "", 1)
+	previous := strings.Replace(alertUnit, serviceSandbox, "", 1)
 	if err := write(path, []byte(previous), 0644); err != nil {
 		t.Fatal(err)
 	}
-	if err := activateAlertsUnit(path, config, []byte("new"), []byte("old")); err == nil {
+	u, err := inspectUnit(path, alertUnit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := u.activateTelegram(config, []byte("new"), []byte("old")); err == nil {
 		t.Fatal("expected activation failure")
 	}
 	for _, file := range []string{path, path + ".started"} {
 		got, err := os.ReadFile(file)
 		if err != nil || string(got) != previous {
 			t.Errorf("expected previous unit in %s, error %v", file, err)
+		}
+	}
+}
+
+func TestUnitMigration(t *testing.T) {
+	plain, _ := unit("demo", false)
+	docker, _ := unit("demo", true)
+	renamed, _ := unit("other", false)
+	for _, desired := range []string{plain, docker, alertUnit} {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "service")
+		legacy := strings.Replace(desired, serviceSandbox, "", 1)
+		for _, custom := range []string{legacy + "# local\n", desired + "# local\n", renamed, ""} {
+			if err := write(path, []byte(custom), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := inspectUnit(path, desired); err == nil {
+				t.Fatal("unmanaged unit accepted")
+			}
+		}
+		if err := write(path, []byte(legacy), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := inspectUnit(path, plain); desired != plain && err == nil {
+			t.Fatal("different privileges accepted")
+		}
+		link := filepath.Join(dir, "link")
+		if err := os.Symlink(path, link); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := inspectUnit(link, desired); err == nil {
+			t.Fatal("symlink accepted")
+		}
+		u, err := inspectUnit(path, desired)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = u.apply(); err != nil {
+			t.Fatal(err)
+		}
+		if data, err := os.ReadFile(path); err != nil || string(data) != desired {
+			t.Fatal("wrong template", err)
+		}
+		same, err := inspectUnit(path, desired)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = same.apply(); err != nil || same.created != nil {
+			t.Fatal("replaced current template", err)
+		}
+		if err = write(path, []byte("edited"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err = u.restore(); err == nil {
+			t.Fatal("overwrote concurrent edit")
 		}
 	}
 }

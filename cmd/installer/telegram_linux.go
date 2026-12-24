@@ -35,7 +35,7 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-ProtectKernelTunables=yes
+` + serviceSandbox + `ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
@@ -75,15 +75,11 @@ func configureTelegram() error {
 	if err := ensureDirectory(config); err != nil {
 		return err
 	}
-	previous, err := os.ReadFile(alertPath)
-	if err != nil && !os.IsNotExist(err) {
+	update, err := inspectUnit(alertPath, alertUnit)
+	if err != nil {
 		return err
 	}
-	if exists(alertPath) {
-		if string(previous) != alertUnit {
-			return errors.New("unmanaged alerts unit")
-		}
-	} else if exists(tokenPath) || exec.Command("systemctl", "cat", alertService).Run() == nil || exists("/var/lib/pulsar-alerts") {
+	if update.previous == nil && (exists(tokenPath) || exec.Command("systemctl", "cat", alertService).Run() == nil || exists("/var/lib/pulsar-alerts")) {
 		return errors.New("existing alerts configuration or service")
 	}
 	old, err := os.ReadFile(tokenPath)
@@ -135,48 +131,31 @@ func configureTelegram() error {
 	if err != nil {
 		return err
 	}
-	if err = activateAlertsUnit(alertPath, tokenPath, data, old); err != nil {
+	if err = update.activateTelegram(tokenPath, data, old); err != nil {
 		return err
 	}
 	fmt.Println("Telegram alerts enabled. Check systemctl status pulsar-alerts.")
 	return nil
 }
 
-func alertStatus(query, yes, no string) (bool, error) {
-	out, err := exec.Command("systemctl", query, alertService).Output()
-	status := strings.TrimSpace(string(out))
-	// systemctl exits with 3 while a service is still trying to start.
-	if query == "is-active" && status == "activating" {
-		exit, ok := err.(*exec.ExitError)
-		if err == nil || ok && exit.ExitCode() == 3 {
-			return true, nil
+func (u unitUpdate) activateTelegram(path string, data, old []byte) error {
+	var prior serviceState
+	var err error
+	if u.previous != nil {
+		prior, err = priorState(alertService)
+		if err != nil {
+			return err
 		}
 	}
-	if status == yes && err == nil {
-		return true, nil
-	}
-	if status == no || query == "is-active" && status == "failed" {
-		return false, nil
-	}
-	return false, fmt.Errorf("cannot determine prior alerts state with systemctl %s", query)
-}
-
-func activateTelegram(path string, data, old []byte) error {
-	if err := command("systemctl", "daemon-reload"); err != nil {
+	if err = u.apply(); err != nil {
 		return err
 	}
-	active, err := alertStatus("is-active", "active", "inactive")
-	if err != nil {
-		return err
-	}
-	enabled, err := alertStatus("is-enabled", "enabled", "disabled")
-	if err != nil {
-		return err
+	if err = command("systemctl", "daemon-reload"); err != nil {
+		return errors.Join(err, u.restore())
 	}
 	if err = write(path, data, 0600); err != nil {
-		return err
+		return errors.Join(err, u.restore())
 	}
-
 	// Activate only after boot registration succeeds.
 	if err = command("systemctl", "enable", alertService); err == nil {
 		err = command("systemctl", "restart", alertService)
@@ -192,18 +171,18 @@ func activateTelegram(path string, data, old []byte) error {
 		restoreErr = os.Remove(path)
 	}
 	err = errors.Join(err, stopErr, restoreErr)
-	if !enabled || restoreErr != nil {
+	if !prior.enabled || restoreErr != nil {
 		err = errors.Join(err, command("systemctl", "disable", alertService))
 	}
-	if active && len(old) > 0 && restoreErr == nil && stopErr == nil {
+	// A failed first start can already have created StateDirectory. Keep
+	// the disabled managed unit so a retry can recognize its state.
+	if u.previous == nil {
+		return err
+	}
+	unitErr := u.restore()
+	err = errors.Join(err, unitErr)
+	if prior.active && unitErr == nil && len(old) > 0 && restoreErr == nil && stopErr == nil {
 		err = errors.Join(err, command("systemctl", "restart", alertService))
 	}
 	return err
-}
-
-func activateAlertsUnit(path, token string, data, old []byte) error {
-	if err := write(path, []byte(alertUnit), 0644); err != nil {
-		return err
-	}
-	return activateTelegram(token, data, old)
 }

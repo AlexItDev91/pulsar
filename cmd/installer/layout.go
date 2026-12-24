@@ -8,6 +8,12 @@ import (
 	"regexp"
 )
 
+const serviceSandbox = `PrivateDevices=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+TasksMax=256
+`
+
 const (
 	root     = "/opt/pulsar"
 	service  = "pulsar-collector.service"
@@ -42,7 +48,7 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-ProtectKernelTunables=yes
+`+serviceSandbox+`ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
 RestrictAddressFamilies=AF_UNIX
