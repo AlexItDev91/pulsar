@@ -33,14 +33,7 @@ func TestSetupSSHRetry(t *testing.T) {
 			if failure == "existing-backup" {
 				put(paths.backup, "previous", 0600)
 			}
-			var effective strings.Builder
-			for _, line := range strings.Split(policy, "\n") {
-				if strings.HasPrefix(line, "    ") {
-					k, v, _ := strings.Cut(strings.TrimSpace(line), " ")
-					effective.WriteString(strings.ToLower(k) + " " + v + "\n")
-				}
-			}
-			put(filepath.Join(dir, "sshd"), "#!/bin/sh\nif [ \"$1\" = -T ]; then printf '%s' '"+effective.String()+"'; fi\n", 0700)
+			fakeSSHPolicy(t, dir, policy)
 			put(filepath.Join(dir, "useradd"), `#!/bin/sh
 [ "$FAILURE" != useradd ] || exit 1
 [ ! -e "$QA/account" ] || exit 1
@@ -87,5 +80,44 @@ exit 0
 			assertContent(paths.backup, string(original))
 			assertContent(filepath.Join(dir, "account"), "created\n")
 		})
+	}
+}
+
+func TestViewerPolicyCompatibility(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	for _, block := range []string{legacyPolicy, policy} {
+		if installedPolicy([]byte("# server\n"+block)) != block {
+			t.Fatal("managed block rejected")
+		}
+		if installedPolicy([]byte(strings.Replace(block, "PermitTTY no", "PermitTTY yes", 1))) != "" {
+			t.Fatal("edited block accepted")
+		}
+		fakeSSHPolicy(t, dir, block)
+		if err := verifyPolicy("config", block); err != nil {
+			t.Fatal(err)
+		}
+		if block == legacyPolicy && verifyPolicy("config", policy) == nil {
+			t.Fatal("missing auth info accepted for new policy")
+		}
+		fakeSSHPolicy(t, dir, strings.Replace(block, "DisableForwarding yes", "DisableForwarding no", 1))
+		if verifyPolicy("config", block) == nil {
+			t.Fatal("forwarding enabled")
+		}
+	}
+}
+
+func fakeSSHPolicy(t *testing.T, dir, block string) {
+	t.Helper()
+	var effective strings.Builder
+	for _, line := range strings.Split(block, "\n") {
+		if strings.HasPrefix(line, "    ") {
+			key, value, _ := strings.Cut(strings.TrimSpace(line), " ")
+			effective.WriteString(strings.ToLower(key) + " " + value + "\n")
+		}
+	}
+	script := "#!/bin/sh\nif [ \"$1\" = -T ]; then printf '%s' '" + effective.String() + "'; fi\n"
+	if err := os.WriteFile(filepath.Join(dir, "sshd"), []byte(script), 0700); err != nil {
+		t.Fatal(err)
 	}
 }

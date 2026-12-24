@@ -32,7 +32,16 @@ func reloadUnit() (string, error) {
 	}
 	return "", errors.New("start the existing SSH service before enrolling a viewer")
 }
-func verifyPolicy(path string) error {
+func installedPolicy(config []byte) string {
+	for _, block := range []string{policy, legacyPolicy} {
+		if bytes.HasSuffix(config, []byte(block)) {
+			return block
+		}
+	}
+	return ""
+}
+
+func verifyPolicy(path, block string) error {
 	if e := command("sshd", "-t", "-f", path); e != nil {
 		return e
 	}
@@ -40,7 +49,7 @@ func verifyPolicy(path string) error {
 	if e != nil {
 		return e
 	}
-	for _, line := range strings.Split(policy, "\n") {
+	for _, line := range strings.Split(block, "\n") {
 		if !strings.HasPrefix(line, "    ") {
 			continue
 		}
@@ -70,7 +79,11 @@ func authorize() error {
 	if e != nil {
 		return e
 	}
-	existing := bytes.HasSuffix(original, []byte(policy))
+	block := installedPolicy(original)
+	existing := block != ""
+	if block == legacyPolicy {
+		fmt.Fprintln(os.Stderr, "Legacy viewer policy shares four sessions. For per-key limits, append '    ExposeAuthInfo yes' to the managed Match block, validate sshd_config and reload SSH.")
+	}
 	if !existing && (account(viewer) || exists(keys) || bytes.Contains(original, []byte(viewer))) {
 		return errors.New("conflicting viewer account or SSH policy")
 	}
@@ -109,7 +122,7 @@ func authorize() error {
 		if e = setupSSH(original, unit, info.Mode().Perm()); e != nil {
 			return e
 		}
-	} else if e = verifyPolicy(sshConfig); e != nil {
+	} else if e = verifyPolicy(sshConfig, block); e != nil {
 		return e
 	}
 	if e = command("usermod", "--shell", "/bin/sh", viewer); e != nil {
@@ -163,7 +176,7 @@ func (s sshFiles) setup(original []byte, unit string, mode os.FileMode) error {
 	if e = tmp.Close(); e != nil {
 		return e
 	}
-	if e = verifyPolicy(tmp.Name()); e != nil {
+	if e = verifyPolicy(tmp.Name(), policy); e != nil {
 		return e
 	}
 	if e = command("sshd", "-t"); e != nil {
@@ -192,7 +205,7 @@ func (s sshFiles) setup(original []byte, unit string, mode os.FileMode) error {
 	if e = os.Rename(tmp.Name(), s.path); e != nil {
 		return cleanup(e)
 	}
-	if e = verifyPolicy(s.path); e == nil {
+	if e = verifyPolicy(s.path, policy); e == nil {
 		e = command("systemctl", "reload", unit)
 	}
 	if !unchangedSSHFile(s.path, proposed, candidate) {

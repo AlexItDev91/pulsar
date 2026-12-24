@@ -13,6 +13,14 @@ import (
 func main() {
 	socket := flag.String("socket", stream.DefaultSocket, "collector Unix socket")
 	flag.Parse()
+	slot, e := reserveViewerSlot()
+	if e != nil {
+		fmt.Fprintln(os.Stderr, "viewer session unavailable")
+		os.Exit(1)
+	}
+	if slot != nil {
+		defer slot.Close()
+	}
 	c, e := net.DialTimeout("unix", *socket, 3*time.Second)
 	if e != nil {
 		fmt.Fprintln(os.Stderr, "collector unavailable")

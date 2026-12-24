@@ -1,6 +1,6 @@
 package main
 
-const policy = `
+const legacyPolicy = `
 # Pulsar read-only SSH viewer
 Match User pulsar-view
     AuthenticationMethods publickey
@@ -10,3 +10,5 @@ Match User pulsar-view
     PermitTTY no
     PermitUserRC no
 `
+
+const policy = legacyPolicy + "    ExposeAuthInfo yes\n"
