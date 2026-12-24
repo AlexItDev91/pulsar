@@ -102,6 +102,7 @@ func configureTelegram() error {
 	if err != nil {
 		return err
 	}
+	warnMissingMemoryPSI()
 	var bot health.Telegram
 	fmt.Println("Create a bot with @BotFather and grant it permission to post in your channel.")
 	fmt.Print("Channel ID (-100...) or @channel: ")

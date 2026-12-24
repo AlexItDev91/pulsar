@@ -17,6 +17,13 @@ import (
 )
 
 const healthInterval = 30 * time.Second
+const memoryPSIPath = "/proc/pressure/memory"
+
+func warnMissingMemoryPSI() {
+	if health.Pressure(readCounter(memoryPSIPath)) == nil {
+		fmt.Fprintln(os.Stderr, "warning: memory PSI unavailable. Memory pressure alerts require a valid full avg60 reading from", memoryPSIPath)
+	}
+}
 
 func readCounter(path string) string {
 	data, _ := os.ReadFile(path)
@@ -26,7 +33,7 @@ func observeHost() health.Facts {
 	f := health.Facts{
 		Boot:  readCounter("/proc/sys/kernel/random/boot_id"),
 		OOM:   health.OOMCount(readCounter("/proc/vmstat")),
-		Stall: health.Pressure(readCounter("/proc/pressure/memory")),
+		Stall: health.Pressure(readCounter(memoryPSIPath)),
 	}
 	var stat unix.Statfs_t
 	if err := unix.Statfs("/", &stat); err == nil {
@@ -106,6 +113,7 @@ func (m *monitor) start() error {
 	if err := m.load(); err != nil {
 		return err
 	}
+	warnMissingMemoryPSI()
 	socket := os.Getenv("NOTIFY_SOCKET")
 	if socket == "" {
 		return errors.New("systemd readiness socket unavailable")
