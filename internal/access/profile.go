@@ -27,6 +27,9 @@ type Profile struct {
 	Identity    string
 }
 
+// InstallCommand is reserved because the CLI accepts a bare profile ID.
+const InstallCommand = "install-command"
+
 var idPattern = regexp.MustCompile("^[a-z][a-z0-9-]{0,47}$")
 var domainPart = regexp.MustCompile("^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
 
@@ -65,6 +68,9 @@ func PublicKey(s string) (string, string, error) {
 	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(k))), ssh.FingerprintSHA256(k), nil
 }
 func (v Profile) Validate() error {
+	if v.ID == InstallCommand {
+		return errors.New("profile ID is reserved for the " + InstallCommand + " command")
+	}
 	if !idPattern.MatchString(v.ID) || !validHost(v.Host) || v.Port < 1 || v.Port > 65535 || !p.ValidLabel(v.Node) || !p.ValidLabel(v.Environment) {
 		return errors.New("invalid profile ID, address, port, environment or node ID")
 	}

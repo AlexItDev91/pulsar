@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AlexItDev91/pulsar/internal/access"
 	p "github.com/AlexItDev91/pulsar/internal/protocol"
 	"github.com/AlexItDev91/pulsar/internal/terminal"
 	"github.com/gdamore/tcell/v2"
@@ -37,7 +38,7 @@ func run() error {
 	ascii := flag.Bool("ascii", false, "use only ASCII terminal glyphs")
 	once := flag.Bool("once", false, "print one validated JSON snapshot and exit")
 	flag.Parse()
-	if flag.NArg() == 1 && flag.Arg(0) == "install-command" {
+	if flag.NArg() == 1 && flag.Arg(0) == access.InstallCommand {
 		line, err := installCommand()
 		if err == nil {
 			fmt.Println(line)
