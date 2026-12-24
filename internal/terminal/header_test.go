@@ -80,8 +80,11 @@ func TestLocalHeaderBesideRankings(t *testing.T) {
 		d := Dashboard{Demo: demo}
 		f := DemoFrame(0, 1)
 		f.Processes.Partial = true
-		f.Live = append(f.Live, f.Live...)
-		f.Live = append(f.Live, f.Live...)
+		for len(f.Live) < 10 {
+			extra := f.Live[0]
+			extra.PID = 1000 + len(f.Live)
+			f.Live = append(f.Live, extra)
+		}
 		d.Accept(f)
 		for _, w := range []int{104, 120} {
 			s.SetSize(w, 24)

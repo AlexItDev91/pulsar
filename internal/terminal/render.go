@@ -244,7 +244,11 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 			label := fitLabel(profile, right-len(compactLogo)-2*margin-2, c.ascii)
 			c.put(right-2-utf8.RuneCountInString(label), 0, amber, label)
 		}
-		c.put(right, 0, amber, state)
+		statusRow := 0
+		if y > 1 && right < 2*margin+utf8.RuneCountInString(logo[0]) {
+			statusRow = y
+		}
+		c.put(right, statusRow, amber, state)
 	}
 	if active.picking {
 		active.drawServers(c, y)
