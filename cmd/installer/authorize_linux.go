@@ -126,13 +126,16 @@ func addViewingKey(path, key string) error {
 	if e != nil && !os.IsNotExist(e) {
 		return e
 	}
-	entry := "restrict,command=\"/opt/pulsar/current/exporter\" " + key + "\n"
-	if !bytes.Contains(old, []byte(entry)) {
-		if e = write(path, append(old, entry...), 0644); e != nil {
-			return e
+	entry := []byte(`restrict,command="/opt/pulsar/current/exporter" ` + key)
+	for line := range bytes.Lines(old) {
+		if bytes.Equal(bytes.TrimRight(line, "\r\n"), entry) {
+			return nil
 		}
 	}
-	return nil
+	if len(old) > 0 && old[len(old)-1] != '\n' {
+		old = append(old, '\n')
+	}
+	return write(path, append(append(old, entry...), '\n'), 0644)
 }
 
 func setupSSH(original []byte, unit string, mode os.FileMode) error {
