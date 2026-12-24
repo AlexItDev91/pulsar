@@ -115,3 +115,24 @@ func TestDockerCPUZeroAndMissingSamples(t *testing.T) {
 		}
 	}
 }
+
+func TestDockerBlockOperationCase(t *testing.T) {
+	for _, ops := range []struct{ read, write string }{
+		{"Read", "Write"}, {"read", "write"}, {"READ", "WRITE"},
+	} {
+		t.Run(ops.read, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				fmt.Fprintf(w, `{"blkio_stats":{"io_service_bytes_recursive":[{"op":%q,"value":1024},{"op":%q,"value":4096}]}}`, ops.read, ops.write)
+			}))
+			defer server.Close()
+			item := p.Item{ID: "worker"}
+			prev := counters{block: true, at: time.Now().Add(-time.Second)}
+			d := Docker{client: server.Client(), base: server.URL, prev: map[string]counters{item.ID: prev}}
+			d.stats(context.Background(), &item)
+			read, write := item.Metrics.Read, item.Metrics.Write
+			if read.State != p.OK || write.State != p.OK || read.N <= 0 || write.N != 4*read.N {
+				t.Fatalf("unexpected block rates: read=%+v write=%+v", read, write)
+			}
+		})
+	}
+}
