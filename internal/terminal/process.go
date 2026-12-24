@@ -34,9 +34,13 @@ func (v *processView) accept(f p.Frame) {
 }
 
 func (v *processView) index() int {
-	if !v.selected.IsZero() {
+	anchor := v.selected
+	if v.list.frozen != nil {
+		anchor = v.list.frozen.sample.At
+	}
+	if !anchor.IsZero() {
 		for i, s := range v.samples {
-			if !s.At.Before(v.selected) {
+			if !s.At.Before(anchor) {
 				return i
 			}
 		}
