@@ -115,3 +115,7 @@ On an older installation without authentication records, all keys share four slo
 ```
 
 Check `sudo sshd -t` and inspect `sudo sshd -T -C user=pulsar-view,host=localhost,addr=127.0.0.1` for the expected restrictions and `exposeauthinfo yes`. Restore the saved file on validation failure. Reload the active SSH service and verify both a new administrative login and a viewer connection before closing the original session. If the daemon lacks support, keep the legacy configuration.
+
+## Retrying enrollment after an SSH policy conflict
+
+First enrollment validates the restricted configuration and reloads SSH before creating the viewer with a disabled login shell. It verifies the effective policy again after account creation because group membership can change the applicable rules. If this check fails, the managed configuration and backup remain in place. The account retains `nologin` and receives no viewing key. Review the conflicting rules with the server administrator. Preserve any intentional restrictions. After validating and reloading the corrected policy, repeat `authorize` from the trusted console.

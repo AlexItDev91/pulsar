@@ -14,7 +14,7 @@ Baseline: `f5396ab`. The items below track the review of the first stable versio
 | 2.2 | Avoid toggling near 10% full memory pressure. | `TestMemoryPressureHysteresis` verifies recovery below 5% and unavailable readings. |
 | 2.3 | Warn once about missing or malformed memory PSI during setup and startup. | `TestAlertMemoryPSIWarning` checks startup and repeated sampling with missing, invalid and zero readings. |
 | 2.4 | Allow a failed first install to be repeated with a different name. | `TestRollbackFirstUnit` protects replaced or edited files. A Debian test with a failing service precondition left no new unit after rollback. The second installation succeeded under a different name. |
-| 2.5 | Defer user creation until SSH reload succeeds and preserve concurrent edits. | `TestSetupSSHRetry` and an injected Debian SSH reload failure. The original configuration was restored and enrollment succeeded on retry. |
+| 2.5 | Defer user creation until SSH reload succeeds and preserve concurrent edits. | `TestSetupSSHRetry` and an injected Debian SSH reload failure. The original configuration was restored and enrollment succeeded on retry. `TestSetupSSHRechecksCreatedViewer` and a Debian group-specific policy conflict confirmed that the account stays disabled without a key until the conflict is resolved. |
 | 2.6 | Limit each key to four streams, with 16 total. Legacy policies share four. | `TestViewerSessionLimit`, `TestViewerPolicyCompatibility` and four live SSH sessions on Debian. A fifth failed, another key succeeded and the first key could reconnect after a slot was released. |
 
 ## Hardening and verification
