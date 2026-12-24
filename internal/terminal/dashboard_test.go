@@ -144,3 +144,21 @@ func TestStandaloneHostScreen(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkloadEnvironments(t *testing.T) {
+	f := p.New("node", "boot", 1)
+	for i, env := range []string{"production", "staging", "", "production"} {
+		f.Items = append(f.Items, p.Item{ID: string(rune('a' + i)), Project: "store", Name: "api", Environment: env, Running: true, Metrics: p.Metrics{CPU: p.Value(2)}})
+	}
+	var d Dashboard
+	d.Accept(f)
+	rows := d.rows()
+	if len(rows) != 3 || rows[0].name != "store" || rows[1].name != "store / production" || rows[1].metrics.CPU.N != 4 || rows[2].name != "store / staging" {
+		t.Fatal(rows)
+	}
+	d.move(1)
+	d.Key(tcell.NewEventKey(tcell.KeyEnter, 0, 0))
+	if rows = d.rows(); len(rows) != 2 || rows[0].name != "api / production" || rows[1].name != "api / production" {
+		t.Fatal(rows)
+	}
+}

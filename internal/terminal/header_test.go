@@ -57,7 +57,7 @@ func TestProfileHeaderResizesWithTerminal(t *testing.T) {
 func TestLongProfileKeepsBothLabelsVisible(t *testing.T) {
 	for _, ascii := range []bool{false, true} {
 		profile := strings.Repeat("x", 48) + " / " + strings.Repeat("z", 128)
-		label := fitProfile(profile, 22, ascii)
+		label := fitLabel(profile, 22, ascii)
 		if len([]rune(label)) != 22 || !strings.Contains(label, "x") || !strings.Contains(label, " / z") {
 			t.Errorf("got %q", label)
 		}

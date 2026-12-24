@@ -55,7 +55,7 @@ func (d *Dashboard) drawServers(c canvas, y int) {
 			c.put(1, row, cyan, ">")
 			col = cyan
 		}
-		c.put(4, row, col, fitProfile(d.Profiles[i].ID+" : "+d.Profiles[i].label(), c.w-16, c.ascii))
+		c.put(4, row, col, fitLabel(d.Profiles[i].ID+" : "+d.Profiles[i].label(), c.w-16, c.ascii))
 		if d.Profiles[i] == d.Profile {
 			c.put(c.w-9, row, green, "Current")
 		}

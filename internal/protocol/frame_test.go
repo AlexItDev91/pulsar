@@ -28,6 +28,7 @@ func TestFrames(t *testing.T) {
 
 func TestRejectInvalid(t *testing.T) {
 	for _, change := range []func(*Frame){
+		func(f *Frame) { f.Items = []Item{{ID: "api", Project: "app", Name: "worker", Environment: "bad\x1b"}} },
 		func(f *Frame) { f.Version++ }, func(f *Frame) { f.Name = "bad\x1b[2J" },
 		func(f *Frame) { f.Host.Memory = Value(-1) }, func(f *Frame) { f.Host.CPU = Metric{State: "bad"} },
 		func(f *Frame) {

@@ -145,8 +145,8 @@ func (c canvas) gauge(y int, label string, n, limit p.Metric, col int32) {
 	c.put(32, y, col, desc)
 }
 
-// Node IDs and SSH addresses are validated single-cell ASCII labels.
-func fitProfile(profile string, width int, ascii bool) string {
+// Names, labels and SSH addresses are validated single-cell ASCII labels.
+func fitLabel(profile string, width int, ascii bool) string {
 	if len(profile) <= width {
 		return profile
 	}
@@ -244,7 +244,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	profile := d.Profile.label()
 	stateRow := 0
 	if y > 1 && available < max(len(state), len(profile)) {
-		c.put(margin, y, amber, fitProfile(profile, right-margin-len(state)-gap, c.ascii))
+		c.put(margin, y, amber, fitLabel(profile, right-margin-len(state)-gap, c.ascii))
 		stateRow = y
 		y++
 	} else if profile != "" {
@@ -255,7 +255,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		} else {
 			available -= len(state) + gap
 		}
-		label := fitProfile(profile, available, c.ascii)
+		label := fitLabel(profile, available, c.ascii)
 		c.put(end-utf8.RuneCountInString(label), 0, amber, label)
 	}
 	c.put(right-len(state), stateRow, amber, state)
@@ -410,7 +410,7 @@ func (c canvas) row(y int, name string, selected bool) {
 		col = cyan
 		c.put(1, y, col, ">")
 	}
-	c.put(4, y, col, fmt.Sprintf("%.21s", name))
+	c.put(4, y, col, fitLabel(name, 21, c.ascii))
 }
 func (d *Dashboard) drawDetail(c canvas, y int) {
 	m := d.frame.Host
@@ -421,7 +421,8 @@ func (d *Dashboard) drawDetail(c canvas, y int) {
 		for _, v := range d.frame.Items {
 			if v.ID == d.detail {
 				m = v.Metrics
-				title = fmt.Sprintf("%.18s / %.24s  %.12s", v.Project, v.Name, v.ID)
+				workload := workloadLabel(v.Project+" - "+v.Name, v.Environment)
+				title = fitLabel(workload, c.w-18, c.ascii) + fmt.Sprintf("  %.12s", v.ID)
 				break
 			}
 		}

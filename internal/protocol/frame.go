@@ -42,6 +42,7 @@ type Metrics struct {
 }
 type Item struct {
 	ID, Project, Name string
+	Environment       string `json:",omitempty"`
 	Running           bool
 	Metrics           Metrics
 }
@@ -97,7 +98,7 @@ func (f Frame) Validate() error {
 	}
 	seen := make(map[string]bool, len(f.Items))
 	for _, i := range f.Items {
-		if seen[i.ID] || !ValidLabel(i.ID) || !ValidLabel(i.Name) || !ValidLabel(i.Project) || !i.Metrics.valid() {
+		if seen[i.ID] || !ValidLabel(i.ID) || !ValidLabel(i.Name) || !ValidLabel(i.Project) || (i.Environment != "" && !ValidLabel(i.Environment)) || !i.Metrics.valid() {
 			return ErrFrame
 		}
 		seen[i.ID] = true

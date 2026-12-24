@@ -49,6 +49,13 @@ type Dashboard struct {
 	gaps                      uint64
 }
 
+func workloadLabel(name, environment string) string {
+	if environment == "" {
+		return name
+	}
+	return name + " / " + environment
+}
+
 func (d *Dashboard) rows() []row {
 	var rows []row
 	if d.menu {
@@ -59,20 +66,21 @@ func (d *Dashboard) rows() []row {
 	}
 	index := map[string]int{}
 	for _, v := range d.frame.Items {
-		if d.project != "" && d.project != v.Project {
+		project := workloadLabel(v.Project, v.Environment)
+		if d.project != "" && d.project != project {
 			continue
 		}
 		if d.project != "" || d.all {
 			if !d.issues || !v.Running {
-				rows = append(rows, row{v.ID, v.Name, v.Running, v.Metrics})
+				rows = append(rows, row{v.ID, workloadLabel(v.Name, v.Environment), v.Running, v.Metrics})
 			}
 			continue
 		}
-		i, ok := index[v.Project]
+		i, ok := index[project]
 		if !ok {
 			i = len(rows)
-			index[v.Project] = i
-			rows = append(rows, row{id: v.Project, name: v.Project, running: true, metrics: p.Metrics{CPU: p.Value(0), Memory: p.Value(0)}})
+			index[project] = i
+			rows = append(rows, row{id: project, name: project, running: true, metrics: p.Metrics{CPU: p.Value(0), Memory: p.Value(0)}})
 		}
 		r := &rows[i]
 		r.running = r.running && v.Running

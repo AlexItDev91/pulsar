@@ -82,6 +82,9 @@ func (d *Docker) Sample(ctx context.Context, f *p.Frame) {
 			for i := worker; i < len(list); i += 4 {
 				v := list[i]
 				item := p.Item{ID: v.ID, Project: v.Labels["com.docker.compose.project"], Name: v.ID, Running: v.State == "running"}
+				if env := v.Labels["pulsar.environment"]; p.ValidLabel(env) {
+					item.Environment = env
+				}
 				if !p.ValidLabel(item.Project) {
 					item.Project = "standalone"
 				}

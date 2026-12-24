@@ -33,7 +33,7 @@ func TestDockerSnapshots(t *testing.T) {
 		case "/version":
 			fmt.Fprint(w, `{"ApiVersion":"1.45"}`)
 		case "/v1.45/containers/json":
-			fmt.Fprint(w, `[{"Id":"abc123","Names":["/worker"],"Labels":{"com.docker.compose.project":"office"},"State":"running"},{"Id":"dead1","Names":["/old"],"State":"exited"}]`)
+			fmt.Fprint(w, `[{"Id":"abc123","Names":["/worker"],"Labels":{"com.docker.compose.project":"office","pulsar.environment":"staging"},"State":"running"},{"Id":"dead1","Names":["/old"],"Labels":{"pulsar.environment":"unsafe text"},"State":"exited"}]`)
 		case "/v1.45/containers/abc123/stats":
 			if r.URL.Query().Get("one-shot") != "true" {
 				t.Error("blocking stats")
@@ -49,6 +49,9 @@ func TestDockerSnapshots(t *testing.T) {
 	d.Sample(context.Background(), &f)
 	if f.Docker != p.OK || len(f.Items) != 2 {
 		t.Fatal(f)
+	}
+	if f.Items[0].Environment != "staging" || f.Items[1].Environment != "" {
+		t.Fatal("unexpected application metadata", f.Items)
 	}
 	var seen bool
 	for _, i := range f.Items {
