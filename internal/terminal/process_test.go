@@ -79,6 +79,7 @@ func TestOverviewCPUList(t *testing.T) {
 		f := DemoFrame(0, 1)
 		f.Docker = docker
 		f.Live = nil
+		f.Processes.Partial = true
 		for i := 1; i <= 11; i++ {
 			f.Live = append(f.Live, p.Process{PID: 3000 + i, Name: "job-" + string(rune('a'+i-1)), CPU: p.Value(float64(i)), RSS: uint64(12-i) * mib})
 		}
@@ -96,7 +97,7 @@ func TestOverviewCPUList(t *testing.T) {
 				out.WriteString(string(c.Runes))
 			}
 			text := out.String()
-			for _, want := range []string{"TOP CPU", "PID", "CPU", "RAM", "job-k", "3011", "11.0%", "1.0 MiB", "job-b", "P Processes"} {
+			for _, want := range []string{"PARTIAL", "TOP CPU", "PID", "CPU", "RAM", "job-k", "3011", "11.0%", "1.0 MiB", "job-b", "P Processes"} {
 				if !strings.Contains(text, want) {
 					t.Fatalf("%d: missing %s", width, want)
 				}

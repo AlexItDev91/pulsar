@@ -63,3 +63,32 @@ func TestBoundedLiveList(t *testing.T) {
 		t.Fatal("truncation lost busiest process")
 	}
 }
+
+func TestLiveLimitKeepsMemoryLeaders(t *testing.T) {
+	var tracker Processes
+	const leaders = 10
+	list := make([]processStat, p.MaxLiveProcesses+leaders)
+	for i := range list {
+		list[i] = processStat{pid: i + 1, name: "job", start: 1}
+	}
+	tracker.rank(list, 100, 10)
+	for i := 0; i < p.MaxLiveProcesses; i++ {
+		list[i].ticks = 1
+	}
+	for i := 0; i < leaders; i++ {
+		list[p.MaxLiveProcesses+i].rss = 100
+	}
+	_, live := tracker.rank(list, 200, 20)
+	seen := map[int]bool{}
+	for _, r := range live {
+		seen[r.PID] = true
+	}
+	if len(seen) != p.MaxLiveProcesses {
+		t.Fatal("missing or duplicate processes")
+	}
+	for i := 1; i <= leaders; i++ {
+		if !seen[i] || !seen[p.MaxLiveProcesses+i] {
+			t.Fatalf("missing CPU or RAM leader %d", i)
+		}
+	}
+}
