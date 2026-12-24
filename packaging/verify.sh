@@ -1,19 +1,22 @@
 #!/bin/sh
-# Local verification. Use --linux-root separately for the installer chroot tests.
+# Local verification. Use --linux-root separately for the installer and SSH chroot tests.
 set -eu
 cd "$(dirname "$0")/.."
 
 if [ "$#" -eq 1 ] && [ "$1" = --linux-root ]; then
-  binary=$(mktemp "${TMPDIR:-/tmp}/pulsar-installer-test.XXXXXXXX")
-  trap 'rm -f "$binary"' EXIT
-  GOOS=linux CGO_ENABLED=0 go test -c -cover -o "$binary" ./cmd/installer
-  # Only the test executable enters the container. No host mounts or network.
-  docker run --rm --pull=never --network none --user 0:0 -i alpine:latest sh -ec '
-    cat >/tmp/installer.test
-    chmod 700 /tmp/installer.test
-    mkdir /tmp/coverage
-    exec /tmp/installer.test -test.v -test.gocoverdir=/tmp/coverage -test.coverprofile=/tmp/cover.out
-  ' < "$binary"
+  work=$(mktemp -d "${TMPDIR:-/tmp}/pulsar-tests.XXXXXXXX")
+  trap 'rm -rf "$work"' EXIT
+  for pkg in cmd/installer internal/access cmd/exporter; do
+    echo "Testing $pkg under Linux root"
+    GOOS=linux CGO_ENABLED=0 go test -c -cover -o "$work/check" "./$pkg"
+    # Only the test executable enters the container. No host mounts or network.
+    docker run --rm --pull=never --network none --user 0:0 -i alpine:latest sh -ec '
+      cat >/tmp/check
+      chmod 700 /tmp/check
+      mkdir /tmp/coverage
+      exec /tmp/check -test.v -test.gocoverdir=/tmp/coverage -test.coverprofile=/tmp/cover.out
+    ' < "$work/check"
+  done
   exit 0
 fi
 if [ "$#" -ne 0 ]; then
