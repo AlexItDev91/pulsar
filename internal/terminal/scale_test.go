@@ -83,13 +83,12 @@ func TestUtilizationHistoryUsesFixedPercentages(t *testing.T) {
 	d.Draw(s, f.At)
 	check(10, 14, "▂▂█ ·")
 	check(10, 15, "▄▂   ")
-	check(10, 16, "▆▆▆ ▆")
-	check(10, 17, "▅██ █")
+	check(10, 16, "▅██ █")
 	d.detail = "@host"
 	d.Draw(s, f.At)
 	check(88, 8, "▂▂█ ·")
 	check(88, 9, "▄▂   ")
-	check(88, 11, "▆▆▆ ▆")
+	check(88, 11, "     ")
 }
 
 func TestContainerAndProjectCoreScale(t *testing.T) {

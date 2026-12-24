@@ -1,0 +1,42 @@
+package protocol
+
+import (
+	"testing"
+	"time"
+)
+
+func TestProcessHistory(t *testing.T) {
+	f := New("host", "boot", 1)
+	sample := ProcessSample{At: f.At, HostCPU: Value(98), CPU: []Process{{PID: 12, Start: 1, Name: "php8.5", CPU: Value(72), RSS: 4096}}}
+	f.Processes = &sample
+	if f.Validate() != nil {
+		t.Fatal("valid snapshot")
+	}
+	var history ProcessHistory
+	history.Add(sample)
+	next := ProcessSample{At: f.At.Add(time.Second)}
+	history.Add(next)
+	if len(history) != 2 || history[0].CPU[0].PID != 12 {
+		t.Fatal(history)
+	}
+	history.Add(ProcessSample{At: f.At.Add(ProcessWindow)})
+	if len(history) != 2 || len(history[0].CPU) != 0 {
+		t.Fatal("expired sample retained")
+	}
+	sample.CPU[0].Name = "bad\x1b"
+	if f.Validate() == nil {
+		t.Fatal("unsafe name")
+	}
+	sample.CPU[0].Name = "ok"
+	for _, value := range []float64{-1, 101} {
+		sample.CPU[0].CPU = Value(value)
+		if f.Validate() == nil {
+			t.Fatal("invalid share")
+		}
+	}
+	f.Processes = nil
+	f.Recent = []ProcessSample{sample}
+	if f.Validate() == nil {
+		t.Fatal("invalid history")
+	}
+}

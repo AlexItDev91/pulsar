@@ -36,6 +36,7 @@ type Dashboard struct {
 	Demo, ASCII, Mono         bool
 	Server                    int
 	frame                     p.Frame
+	processes                 processView
 	paused                    *Dashboard
 	history                   map[string]series
 	selected, project, detail string
@@ -132,6 +133,8 @@ func (d *Dashboard) Accept(f p.Frame) {
 		gap = f.Seq - d.frame.Seq - 1
 		d.gaps += gap
 	}
+	d.processes.accept(f)
+	f.Recent = nil
 	d.frame = f
 	next := make(map[string]series)
 	save := func(id string, v p.Metric, percent bool) {
@@ -148,7 +151,7 @@ func (d *Dashboard) Accept(f p.Frame) {
 	m := f.Host
 	save("CPU", m.CPU, true)
 	save("RAM", utilization(m.Memory, m.Capacity), true)
-	save("DISK", utilization(m.Disk, m.DiskTotal), true)
+
 	save("READ", m.Read, false)
 	save("WRITE", m.Write, false)
 	save("RX", m.RX, false)
@@ -169,6 +172,14 @@ func (d *Dashboard) Key(ev *tcell.EventKey) bool {
 		if ch == " " {
 			d.paused = nil
 		}
+		return false
+	}
+	if !d.menu && d.processes.open {
+		d.processes.key(ev.Key(), ch)
+		return false
+	}
+	if !d.menu && ch == "p" {
+		d.processes.open = true
 		return false
 	}
 	if ev.Key() == tcell.KeyUp {

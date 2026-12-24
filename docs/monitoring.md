@@ -23,6 +23,16 @@ Proposed layout for a Unicode terminal. All readings are fictional.
 
 Use a large turquoise-to-purple wordmark on wide screens and a compact title in smaller windows. Keep text and status symbols legible without color.
 
+## Process rankings (source builds after alpha.1)
+
+Press **p** to open the two top-five lists. CPU is the share of total host CPU time over the sampling interval, including all cores in the denominator. RSS is resident memory in bytes, displayed in MiB or GiB. Shared pages can count towards several processes. The top CPU list omits zero deltas. A first observation can report RSS before CPU is known. The overview keeps the current disk gauge and charts read and write throughput.
+
+Use **Left/Right** to inspect adjacent samples, **Page Up/Down** for ten samples, **Home** for the oldest, **k** for the highest host CPU sample, **l** for live data, and **b** to return. Times are UTC. The peaks table selects the highest host CPU sample in each ten-second interval, showing the leading observed process at that moment. Host load may also include interrupt time, steal and work that finished between observations.
+
+The Linux collector reads numeric /proc directories and stat counters once per collection cycle. It uses PID and start ticks to distinguish process instances. It sends a sanitized kernel name, PID, start ticks, host CPU share and RSS. It never reads command arguments or environment variables. Identical interpreter names may represent different applications. Restricted visibility and short-lived processes can leave gaps. A task that starts and exits between samples can be missed. Leaving a ranking does not prove exit.
+
+The socket keeps up to 300 samples from the last five minutes in RAM across viewer disconnects. Restarting the collector clears this window. A fresh viewer receives recent rankings with the initial snapshot, then one update per frame. The oldest history is trimmed if needed to fit the frame limit. The stdout pipeline retains history only in the connected client. Older collectors omit the optional fields.
+
 ## Host and Docker container views
 
 Show the host summary above the project list on startup. Press `h` for host details. Use the arrow keys to select a row and Enter to open a project, then a container instance. Press `b` to go back, Space to pause the display while collection continues, and `q` to quit.

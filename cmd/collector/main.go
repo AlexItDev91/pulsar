@@ -49,6 +49,7 @@ func run() error {
 		go func() { done <- hub.Serve(ctx, l) }()
 	}
 	var host observe.Host
+	var processes observe.Processes
 	var engine *observe.Docker
 	if *docker != "" {
 		engine = observe.NewDocker(*docker)
@@ -59,6 +60,7 @@ func run() error {
 	for seq := uint64(1); ; seq++ {
 		f := p.New(*name, generation, seq)
 		f.Host = host.Sample()
+		processes.Sample(&f)
 		if engine != nil {
 			engine.Sample(ctx, &f)
 		} else {

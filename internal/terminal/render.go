@@ -193,7 +193,9 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	}
 	paused := d.paused != nil
 	state := "LIVE"
-	if d.frame.Stale(now) {
+	if d.processes.open && !d.processes.selected.IsZero() {
+		state = "HISTORY"
+	} else if d.frame.Stale(now) {
 		state = "STALE"
 	}
 	if d.paused != nil {
@@ -249,6 +251,10 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		c.put(2, y, muted, "Waiting for first snapshot...")
 		return
 	}
+	if d.processes.open {
+		d.processes.draw(c, y)
+		return
+	}
 	c.put(2, y, white, fmt.Sprintf("%.24s   %s UTC    #%d", d.frame.Name, d.frame.At.UTC().Format("15:04:05"), d.frame.Seq))
 	if d.gaps > 0 {
 		c.put(w-18, y, amber, fmt.Sprintf("missed %d", d.gaps))
@@ -259,7 +265,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		return
 	}
 	m := d.frame.Host
-	inline := d.frame.Docker != p.Disabled || h-y < 16
+	inline := d.frame.Docker != p.Disabled || h-y < 15
 	if m.CPU.State != p.Unsupported {
 		c.gauge(y, "CPU", m.CPU, p.Value(100), cyan)
 		c.gauge(y+1, "RAM", m.Memory, m.Capacity, violet)
@@ -267,7 +273,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		if w >= 90 && inline {
 			c.graph(w-32, y, cyan, d.history["CPU"])
 			c.graph(w-32, y+1, violet, d.history["RAM"])
-			c.graph(w-32, y+2, muted, d.history["DISK"])
+
 		}
 		y += 3
 		c.put(2, y, cyan, "READ   "+number(m.Read, mib, " MiB/s"))
@@ -336,12 +342,12 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		y++
 	}
 	c.rule(h - 2)
-	help := "Enter open  b back  a all  i issues  h host  Space pause  q quit"
+	help := "Enter open  b back  a all  i issues  h host  p processes  q quit"
 	if d.Demo || d.Profile != "" {
 		help += "  s servers"
 	}
 	if w < 80 {
-		help = "Enter open  b back  a all  i issues  h host  q quit"
+		help = "Enter open  b back  a all  i issues  p processes  q quit"
 	}
 	if d.paused != nil {
 		help = "Space resume   q quit"
@@ -405,22 +411,24 @@ func (d *Dashboard) drawDetail(c canvas, y int) {
 }
 
 func (d *Dashboard) drawHostHistory(c canvas, y int, paused bool) {
-	if d.frame.Host.CPU.State != p.Unsupported && c.h-y >= 10 {
+	if d.frame.Host.CPU.State != p.Unsupported && c.h-y >= 9 {
 		c.put(2, y, muted, "HOST HISTORY / 30 samples   0-100%   I/O and network: auto")
-		for i, name := range []string{"CPU", "RAM", "DISK", "READ", "WRITE", "RX", "TX"} {
+		if d.frame.Processes != nil && c.w >= 104 {
+			c.processTables(42, y+1, *d.frame.Processes)
+		}
+		for i, name := range []string{"CPU", "RAM", "READ", "WRITE", "RX", "TX"} {
 			col := int32(cyan)
 			switch name {
 			case "RAM", "WRITE", "TX":
 				col = violet
-			case "DISK":
-				col = muted
+
 			}
 			c.put(2, y+i+1, col, name)
 			c.graph(10, y+i+1, col, d.history[name])
 		}
 	}
 	c.rule(c.h - 2)
-	help := "h host   Space pause   q quit"
+	help := "h host  p processes  Space pause  q quit"
 	if d.Profile != "" {
 		help += "   s servers"
 	}

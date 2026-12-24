@@ -28,6 +28,9 @@ func DemoFrame(server int, seq uint64) p.Frame {
 			f.Items = append(f.Items, item)
 		}
 	}
+	worker := p.Process{PID: 302, Start: 1, Name: "worker", CPU: p.Value(f.Host.CPU.N * .6), RSS: 210 * mib}
+	db := p.Process{PID: 107, Start: 1, Name: "database", CPU: p.Value(f.Host.CPU.N * .2), RSS: 650 * mib}
+	f.Processes = &p.ProcessSample{At: f.At, HostCPU: f.Host.CPU, CPU: []p.Process{worker, db}, RAM: []p.Process{db, worker}}
 	return f
 }
 

@@ -27,9 +27,11 @@ func Listen(path string) (net.Listener, error) {
 }
 
 type Hub struct {
-	mu      sync.Mutex
-	latest  []byte
-	viewers map[chan []byte]struct{}
+	mu         sync.Mutex
+	latest     []byte
+	history    p.ProcessHistory
+	generation string
+	viewers    map[chan []byte]struct{}
 }
 
 func Encode(f p.Frame) ([]byte, error) {
@@ -53,6 +55,13 @@ func (h *Hub) Publish(f p.Frame) error {
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if f.Processes == nil || h.generation != f.Generation {
+		h.history = nil
+	}
+	h.generation = f.Generation
+	if f.Processes != nil {
+		h.history.Add(*f.Processes)
+	}
 	h.latest = b
 	for q := range h.viewers {
 		// A lagging viewer can detect skipped snapshots by sequence number.
@@ -83,15 +92,50 @@ func (h *Hub) Serve(ctx context.Context, l net.Listener) error {
 		}
 		q := make(chan []byte, 1)
 		h.viewers[q] = struct{}{}
-		if h.latest != nil {
-			q <- h.latest
+		first := h.latest
+		var recent p.ProcessHistory
+		if n := len(h.history); n > 1 {
+			recent = append(recent, h.history[:n-1]...)
 		}
 		h.mu.Unlock()
-		go h.send(ctx, c, q)
+		// A slow connection cannot block sampling or drop its initial history.
+		go h.send(ctx, c, subscription{q, first, recent})
 	}
 }
-func (h *Hub) send(ctx context.Context, c net.Conn, q chan []byte) {
+
+type subscription struct {
+	queue  chan []byte
+	first  []byte
+	recent p.ProcessHistory
+}
+
+func (s subscription) initial() []byte {
+	if len(s.recent) == 0 {
+		return s.first
+	}
+	var f p.Frame
+	if json.Unmarshal(s.first, &f) != nil {
+		return s.first
+	}
+	f.Recent = s.recent
+	for len(f.Recent) > 0 {
+		if b, e := Encode(f); e == nil {
+			return b
+		}
+		f.Recent = f.Recent[(len(f.Recent)+1)/2:]
+	}
+	return s.first
+}
+func (h *Hub) send(ctx context.Context, c net.Conn, sub subscription) {
+	q := sub.queue
 	defer func() { c.Close(); h.mu.Lock(); delete(h.viewers, q); h.mu.Unlock() }()
+	if sub.first != nil {
+		c.SetWriteDeadline(time.Now().Add(5 * time.Second))
+		if _, e := c.Write(sub.initial()); e != nil {
+			return
+		}
+		sub = subscription{}
+	}
 	for {
 		select {
 		case <-ctx.Done():

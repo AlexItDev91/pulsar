@@ -48,3 +48,42 @@ func TestSharedSocket(t *testing.T) {
 		}
 	}
 }
+
+func TestProcessBacklogOnlyOnConnect(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	l, e := Listen(filepath.Join(t.TempDir(), "p.sock"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	var h Hub
+	go h.Serve(ctx, l)
+	f := p.New("node", "boot", 1)
+	start := f.At
+	publish := func(n uint64) {
+		f.Seq = n
+		f.At = start.Add(time.Duration(n) * time.Second)
+		f.Processes = &p.ProcessSample{At: f.At, CPU: []p.Process{{PID: int(n), Start: 1, Name: "worker", CPU: p.Value(80)}}}
+		if e := h.Publish(f); e != nil {
+			t.Fatal(e)
+		}
+	}
+	publish(1)
+	publish(2)
+	c, e := net.Dial("unix", l.Addr().String())
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer c.Close()
+	c.SetReadDeadline(time.Now().Add(3 * time.Second))
+	r := p.NewReader(c)
+	first, e := r.Next()
+	if e != nil || len(first.Recent) != 1 || first.Recent[0].CPU[0].PID != 1 {
+		t.Fatal(e, first)
+	}
+	publish(3)
+	next, e := r.Next()
+	if e != nil || len(next.Recent) != 0 || next.Processes.CPU[0].PID != 3 {
+		t.Fatal(e, next)
+	}
+}

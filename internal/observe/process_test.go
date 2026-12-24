@@ -1,0 +1,48 @@
+package observe
+
+import (
+	"fmt"
+	p "github.com/AlexItDev91/pulsar/internal/protocol"
+	"testing"
+)
+
+func TestProcessStat(t *testing.T) {
+	v, ok := parseProcess("42 (weird) name\x1b) S 1 2 3 4 5 6 7 8 9 10 21 9 0 0 0 0 1 0 123 8888 7", 4096)
+	if !ok || v.pid != 42 || v.start != 123 || v.ticks != 30 || v.rss != 28672 || !p.ValidLabel(v.name) {
+		t.Fatal(v, ok)
+	}
+	for _, s := range []string{"", "42 (bad", "1 (short) S", "0 (bad) S 1 2 3 4 5 6 7 8 9 10 21 9 0 0 0 0 1 0 123 8888 7"} {
+		if _, ok := parseProcess(s, 4096); ok {
+			t.Fatal(s)
+		}
+	}
+}
+func TestProcessRankings(t *testing.T) {
+	var tracker Processes
+	var list []processStat
+	for i := 1; i <= 8; i++ {
+		list = append(list, processStat{pid: i, start: 1, ticks: 20, rss: uint64(10-i) * 1024, name: fmt.Sprintf("p%d", i)})
+	}
+	first := tracker.rank(list, 1000, 100)
+	if len(first.CPU) != 0 || len(first.RAM) != 5 || first.RAM[0].PID != 1 {
+		t.Fatal(first)
+	}
+	for i := range list {
+		list[i].ticks += uint64(i + 1)
+	}
+	list[0].start = 99
+	list[0].ticks = 999
+	sample := tracker.rank(list, 1200, 200)
+	if len(sample.CPU) != 5 || sample.CPU[0].PID != 8 || sample.CPU[0].CPU.N != 4 || sample.RAM[0].CPU.State != p.Unknown {
+		t.Fatal(sample)
+	}
+	list[0].start = 201
+	list[0].ticks = 30
+	next := tracker.rank(list[:1], 1300, 300)
+	if len(next.CPU) != 1 || next.CPU[0].CPU.N != 30 || sample.CPU[0].PID != 8 {
+		t.Fatal(next)
+	}
+	if got := tracker.rank(nil, 1350, 350); len(got.CPU)+len(got.RAM) != 0 {
+		t.Fatal(got)
+	}
+}

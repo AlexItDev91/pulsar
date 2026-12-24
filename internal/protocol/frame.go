@@ -53,6 +53,8 @@ type Frame struct {
 	Host             Metrics
 	Items            []Item
 	Docker           State
+	Processes        *ProcessSample `json:",omitempty"`
+	Recent           ProcessHistory `json:",omitempty"`
 }
 
 func New(name, generation string, seq uint64) Frame {
@@ -84,7 +86,7 @@ func (m Metrics) valid() bool {
 var ErrFrame = errors.New("invalid or incompatible snapshot")
 
 func (f Frame) Validate() error {
-	if f.Version != Version || f.Seq == 0 || f.At.IsZero() || !ValidLabel(f.Name) || !ValidLabel(f.Generation) || len(f.Items) > MaxItems || !f.Host.valid() {
+	if f.Version != Version || f.Seq == 0 || f.At.IsZero() || !ValidLabel(f.Name) || !ValidLabel(f.Generation) || len(f.Items) > MaxItems || !f.Host.valid() || !f.validProcesses() {
 		return ErrFrame
 	}
 	switch f.Docker {
