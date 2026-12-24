@@ -69,3 +69,38 @@ func TestLongProfileKeepsBothLabelsVisible(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalHeaderBesideRankings(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	for _, demo := range []bool{false, true} {
+		d := Dashboard{Demo: demo}
+		f := DemoFrame(0, 1)
+		f.Processes.Partial = true
+		f.Live = append(f.Live, f.Live...)
+		f.Live = append(f.Live, f.Live...)
+		d.Accept(f)
+		for _, w := range []int{104, 120} {
+			s.SetSize(w, 24)
+			d.Draw(s, f.At)
+			cells, _, _ := s.GetContents()
+			var out strings.Builder
+			for _, cell := range cells {
+				out.WriteString(string(cell.Runes))
+			}
+			text := out.String()
+			state := "LIVE"
+			if demo {
+				state = "DEMO  LIVE"
+			}
+			for _, want := range []string{logo[0], state, "PARTIAL", "TOP CPU", "TOP RAM"} {
+				if !strings.Contains(text, want) {
+					t.Errorf("width %d demo %t missing %q in first row %q", w, demo, want, string([]rune(text)[:w]))
+				}
+			}
+		}
+	}
+}
