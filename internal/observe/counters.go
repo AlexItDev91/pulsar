@@ -64,7 +64,7 @@ func parseMemory(raw string) p.Metrics {
 type counters struct {
 	at                         time.Time
 	nanos, rx, tx, read, write uint64
-	network, block             bool
+	hasCPU, network, block     bool
 }
 
 func rate(before, after uint64, elapsed time.Duration) p.Metric {

@@ -153,8 +153,9 @@ func (d *Docker) stats(ctx context.Context, item *p.Item) counters {
 	prev := d.prev[item.ID]
 	c.apply(prev, m)
 	if s.CPU.Usage.Total != nil {
+		c.hasCPU = true
 		c.nanos = *s.CPU.Usage.Total
-		if !prev.at.IsZero() && prev.nanos > 0 {
+		if !prev.at.IsZero() && prev.hasCPU {
 			v := rate(prev.nanos, c.nanos, c.at.Sub(prev.at))
 			v.N /= 1e7
 			m.CPU = v
