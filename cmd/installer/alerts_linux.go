@@ -53,9 +53,38 @@ func (m *monitor) load() error {
 	if err != nil {
 		return err
 	}
-	m.saved = b
-	return json.Unmarshal(b, &m.state)
+	// Decode separately: a type error can leave partially populated fields.
+	var state *health.State
+	if err := json.Unmarshal(b, &state); err != nil || state == nil {
+		if err := archiveInvalidState(m.path, b); err != nil {
+			return err
+		}
+		m.saved, m.state = nil, health.State{}
+		return nil
+	}
+	m.saved, m.state = b, *state
+	return nil
 }
+
+// Keep the original until a private, uniquely named copy is safely written.
+func archiveInvalidState(path string, data []byte) error {
+	file, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".corrupt-*")
+	if err != nil {
+		return err
+	}
+	if _, err = file.Write(data); err == nil {
+		err = file.Sync()
+	}
+	if err = errors.Join(err, file.Close()); err != nil {
+		return errors.Join(err, os.Remove(file.Name()))
+	}
+	if err = os.Remove(path); err != nil {
+		return err
+	}
+	fmt.Fprintln(os.Stderr, "warning: invalid incident state archived at", file.Name(), "starting with empty state")
+	return nil
+}
+
 func (m *monitor) save() error {
 	data, err := json.Marshal(m.state)
 	if err != nil || bytes.Equal(data, m.saved) {
