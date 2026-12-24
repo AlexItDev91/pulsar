@@ -268,7 +268,7 @@ func healthy(node string, docker bool) error {
 		return e
 	}
 	defer c.Close()
-	c.SetReadDeadline(time.Now().Add(time.Second))
+	c.SetReadDeadline(time.Now().Add(5 * time.Second))
 	f, e := protocol.NewReader(c).Next()
 	if e != nil || f.Name != node || f.Stale(time.Now()) || docker && f.Docker != protocol.OK {
 		return errors.New("collector not ready")

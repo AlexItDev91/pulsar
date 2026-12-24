@@ -31,7 +31,10 @@ type Hub struct {
 	latest     []byte
 	history    p.ProcessHistory
 	generation string
-	viewers    map[chan []byte]struct{}
+	session    context.Context
+	stop       context.CancelFunc
+	ready      chan struct{}
+	viewers    map[chan struct{}]struct{}
 }
 
 func Encode(f p.Frame) ([]byte, error) {
@@ -48,13 +51,42 @@ func Encode(f p.Frame) ([]byte, error) {
 	return append(b, '\n'), nil
 }
 
-func (h *Hub) Publish(f p.Frame) error {
+// Wait returns a shared sampling lifetime, canceled when the last viewer leaves.
+func (h *Hub) Wait(ctx context.Context) context.Context {
+	for ctx.Err() == nil {
+		h.mu.Lock()
+		session := h.session
+		if session != nil {
+			h.mu.Unlock()
+			return session
+		}
+		if h.ready == nil {
+			h.ready = make(chan struct{})
+		}
+		ready := h.ready
+		h.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ready:
+		}
+	}
+	return nil
+}
+
+func (h *Hub) Publish(session context.Context, f p.Frame) error {
+	if session.Err() != nil {
+		return nil
+	}
 	b, e := Encode(f)
 	if e != nil {
 		return e
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if session != h.session {
+		return nil
+	}
 	if f.Processes == nil || h.generation != f.Generation {
 		h.history = nil
 	}
@@ -64,12 +96,10 @@ func (h *Hub) Publish(f p.Frame) error {
 	}
 	h.latest = b
 	for q := range h.viewers {
-		// A lagging viewer can detect skipped snapshots by sequence number.
 		select {
-		case <-q:
+		case q <- struct{}{}:
 		default:
 		}
-		q <- b
 	}
 	return nil
 }
@@ -83,28 +113,46 @@ func (h *Hub) Serve(ctx context.Context, l net.Listener) error {
 		}
 		h.mu.Lock()
 		if h.viewers == nil {
-			h.viewers = make(map[chan []byte]struct{})
+			h.viewers = make(map[chan struct{}]struct{})
 		}
 		if len(h.viewers) >= 16 {
 			h.mu.Unlock()
 			c.Close()
 			continue
 		}
-		q := make(chan []byte, 1)
+		if len(h.viewers) == 0 {
+			h.session, h.stop = context.WithCancel(ctx)
+			if h.ready != nil {
+				close(h.ready)
+				h.ready = nil
+			}
+		}
+		q := make(chan struct{}, 1)
 		h.viewers[q] = struct{}{}
-		first := h.latest
-		var recent p.ProcessHistory
-		if n := len(h.history); n > 1 {
-			recent = append(recent, h.history[:n-1]...)
+		if h.latest != nil {
+			q <- struct{}{}
 		}
 		h.mu.Unlock()
-		// A slow connection cannot block sampling or drop its initial history.
-		go h.send(ctx, c, subscription{q, first, recent})
+		go h.send(ctx, c, q)
 	}
 }
 
+func (h *Hub) snapshot(q chan struct{}, first bool) subscription {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	// Coalesce any publication since the wake-up with this snapshot.
+	select {
+	case <-q:
+	default:
+	}
+	sub := subscription{first: h.latest}
+	if n := len(h.history); first && n > 1 {
+		sub.recent = append(p.ProcessHistory(nil), h.history[:n-1]...)
+	}
+	return sub
+}
+
 type subscription struct {
-	queue  chan []byte
 	first  []byte
 	recent p.ProcessHistory
 }
@@ -126,21 +174,34 @@ func (s subscription) initial() []byte {
 	}
 	return s.first
 }
-func (h *Hub) send(ctx context.Context, c net.Conn, sub subscription) {
-	q := sub.queue
-	defer func() { c.Close(); h.mu.Lock(); delete(h.viewers, q); h.mu.Unlock() }()
-	if sub.first != nil {
-		c.SetWriteDeadline(time.Now().Add(5 * time.Second))
-		if _, e := c.Write(sub.initial()); e != nil {
-			return
+func (h *Hub) send(ctx context.Context, c net.Conn, q chan struct{}) {
+	defer func() {
+		c.Close()
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		delete(h.viewers, q)
+		if len(h.viewers) == 0 {
+			h.stop()
+			h.session, h.stop, h.latest = nil, nil, nil
 		}
-		sub = subscription{}
-	}
+	}()
+	closed := make(chan struct{})
+	go func() {
+		// The viewing protocol is one-way. EOF or input ends the subscription.
+		var b [1]byte
+		c.Read(b[:])
+		close(closed)
+	}()
+	first := true
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case b := <-q:
+		case <-closed:
+			return
+		case <-q:
+			b := h.snapshot(q, first).initial()
+			first = false
 			c.SetWriteDeadline(time.Now().Add(5 * time.Second))
 			if _, e := c.Write(b); e != nil {
 				return

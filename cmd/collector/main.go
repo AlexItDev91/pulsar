@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
 	"strconv"
@@ -46,19 +48,43 @@ func run() error {
 				return e
 			}
 		}
-		go func() { done <- hub.Serve(ctx, l) }()
+		go func() { done <- hub.Serve(ctx, l); cancel() }()
 	}
+	s := sampler{name: *name, docker: *docker, generation: strconv.FormatInt(time.Now().UnixNano(), 10)}
+	if *stdout {
+		return s.collect(ctx, nil)
+	}
+	for session := hub.Wait(ctx); session != nil; session = hub.Wait(ctx) {
+		if err := s.collect(session, &hub); err != nil {
+			return err
+		}
+	}
+	if err := <-done; !errors.Is(err, net.ErrClosed) {
+		return err
+	}
+	return nil
+}
+
+const liveInterval = 2500 * time.Millisecond
+
+type sampler struct {
+	name, docker, generation string
+	seq                      uint64
+}
+
+func (s *sampler) collect(ctx context.Context, hub *stream.Hub) error {
 	var host observe.Host
 	var processes observe.Processes
 	var engine *observe.Docker
-	if *docker != "" {
-		engine = observe.NewDocker(*docker)
+	if s.docker != "" {
+		engine = observe.NewDocker(s.docker)
 	}
-	generation := strconv.FormatInt(time.Now().UnixNano(), 10)
-	tick := time.NewTicker(time.Second)
+
+	tick := time.NewTicker(liveInterval)
 	defer tick.Stop()
-	for seq := uint64(1); ; seq++ {
-		f := p.New(*name, generation, seq)
+	for ctx.Err() == nil {
+		s.seq++
+		f := p.New(s.name, s.generation, s.seq)
 		f.Host = host.Sample()
 		processes.Sample(&f)
 		if engine != nil {
@@ -66,7 +92,7 @@ func run() error {
 		} else {
 			f.Docker = p.Disabled
 		}
-		if *stdout {
+		if hub == nil {
 			b, e := stream.Encode(f)
 			if e != nil {
 				return e
@@ -74,18 +100,14 @@ func run() error {
 			if _, e = os.Stdout.Write(b); e != nil {
 				return e
 			}
-		} else if e := hub.Publish(f); e != nil {
+		} else if e := hub.Publish(ctx, f); e != nil {
 			return e
 		}
 		select {
 		case <-ctx.Done():
 			return nil
-		case e := <-done:
-			if ctx.Err() != nil {
-				return nil
-			}
-			return e
 		case <-tick.C:
 		}
 	}
+	return nil
 }
