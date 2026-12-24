@@ -23,7 +23,7 @@ Both views show the current source build with synthetic data from a demo host.
 
 ![Pulsar dashboard with host graphs and stacked CPU and RAM rankings](docs/screenshots/overview.png)
 
-**Process monitor** — press **P** to browse processes and their parents. Rows stay in alphabetical order, with equal names ordered by PID.
+**Process monitor** — press **P** to browse processes and their parents. The default order is alphabetical, with equal names ordered by PID. Press **M** to cycle through CPU, RAM and name.
 
 ![Pulsar process list with process IDs, parent processes, CPU usage and memory](docs/screenshots/processes.png)
 

@@ -15,7 +15,16 @@ type liveSnapshot struct {
 	rows   []p.Process
 }
 
+type processOrder uint8
+
+const (
+	orderName processOrder = iota
+	orderCPU
+	orderRAM
+)
+
 type liveList struct {
+	order  processOrder
 	rows   []p.Process
 	offset int
 	frozen *liveSnapshot
@@ -27,6 +36,16 @@ func (l *liveList) key(key tcell.Key, ch string, s p.ProcessSample) bool {
 		l.offset--
 	case key == tcell.KeyDown:
 		l.offset++
+	case ch == "m":
+		switch l.order {
+		case orderName:
+			l.order = orderCPU
+		case orderCPU:
+			l.order = orderRAM
+		case orderRAM:
+			l.order = orderName
+		}
+		l.offset = 0
 	case ch == " ":
 		if l.frozen == nil {
 			l.frozen = &liveSnapshot{sample: s, rows: l.rows}
@@ -46,12 +65,16 @@ func (l *liveList) draw(c canvas, y int, s p.ProcessSample) {
 		s, source = l.frozen.sample, l.frozen.rows
 	}
 	rows := slices.Clone(source)
-	slices.SortFunc(rows, func(a, b p.Process) int {
-		if order := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); order != 0 {
-			return order
-		}
-		return cmp.Compare(a.PID, b.PID)
-	})
+	if l.order == orderName {
+		slices.SortFunc(rows, func(a, b p.Process) int {
+			if order := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); order != 0 {
+				return order
+			}
+			return cmp.Compare(a.PID, b.PID)
+		})
+	} else {
+		p.SortLiveProcesses(rows, l.order == orderRAM)
+	}
 	parents := make(map[int]string, len(rows))
 	for _, r := range rows {
 		parents[r.PID] = r.Name
@@ -80,10 +103,11 @@ func (l *liveList) draw(c canvas, y int, s p.ProcessSample) {
 		c.put(cpu, line, cyan, fmt.Sprintf("%11s", number(r.CPU, 1, "%")))
 		c.put(cpu+12, line, violet, fmt.Sprintf("%10s", memorySize(r.RSS)))
 	}
+	label := [...]string{orderName: "Name", orderCPU: "CPU", orderRAM: "RAM"}[l.order]
 	action := "Pause"
 	if l.frozen != nil {
 		action = "Resume"
 	}
-	c.put(1, c.h-2, muted, "UP/DOWN Scroll  Sorted by Name, PID  SPACE "+action)
+	c.put(1, c.h-2, muted, "UP/DOWN Scroll  M Sort ("+label+")  SPACE "+action)
 	c.put(1, c.h-1, muted, "LEFT/RIGHT Time  K Peak  L Live  B Back  Q Quit")
 }

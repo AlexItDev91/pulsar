@@ -195,6 +195,7 @@ func (d *Dashboard) Key(ev *tcell.EventKey) bool {
 		return false
 	}
 	if !d.menu && ch == "p" {
+		d.processes.list.order = orderName
 		d.processes.open = true
 		return false
 	}
