@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"syscall"
 
@@ -138,8 +139,14 @@ func addViewingKey(path, key string) error {
 	return write(path, append(append(old, entry...), '\n'), 0644)
 }
 
+type sshFiles struct{ path, backup string }
+
 func setupSSH(original []byte, unit string, mode os.FileMode) error {
-	tmp, e := os.CreateTemp("/etc/ssh", ".pulsar-policy-")
+	return (sshFiles{sshConfig, config + "/sshd_config.before-pulsar"}).setup(original, unit, mode)
+}
+
+func (s sshFiles) setup(original []byte, unit string, mode os.FileMode) error {
+	tmp, e := os.CreateTemp(filepath.Dir(s.path), ".pulsar-policy-")
 	if e != nil {
 		return e
 	}
@@ -154,7 +161,7 @@ func setupSSH(original []byte, unit string, mode os.FileMode) error {
 	if e = verifyPolicy(tmp.Name()); e != nil {
 		return e
 	}
-	backup := config + "/sshd_config.before-pulsar"
+	backup := s.backup
 	if exists(backup) {
 		return errors.New("previous SSH backup exists, inspect it before enrollment")
 	}
@@ -168,21 +175,21 @@ func setupSSH(original []byte, unit string, mode os.FileMode) error {
 	if e = command("sshd", "-t"); e != nil {
 		return e
 	}
-	latest, e := os.ReadFile(sshConfig)
+	latest, e := os.ReadFile(s.path)
 	if e != nil || !bytes.Equal(latest, original) {
 		return errors.New("SSH configuration changed during enrollment")
 	}
 	if e = os.Chmod(tmp.Name(), mode); e != nil {
 		return e
 	}
-	if e = os.Rename(tmp.Name(), sshConfig); e != nil {
+	if e = os.Rename(tmp.Name(), s.path); e != nil {
 		return e
 	}
-	if e = verifyPolicy(sshConfig); e == nil {
+	if e = verifyPolicy(s.path); e == nil {
 		e = command("systemctl", "reload", unit)
 	}
 	if e != nil {
-		return errors.Join(e, write(sshConfig, original, mode), command("systemctl", "reload", unit))
+		return errors.Join(e, write(s.path, original, mode), command("systemctl", "reload", unit))
 	}
 	return nil
 }
