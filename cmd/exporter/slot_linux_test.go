@@ -97,3 +97,32 @@ func TestViewerSessionLimit(t *testing.T) {
 	connect("publickey invalid\n", false)
 	connect(auth(1, "x")+auth(2, "y"), false)
 }
+
+func TestViewerSlotLifetime(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "auth")
+	t.Setenv("SSH_USER_AUTH", path)
+	if slot, err := reserveViewerSlot(); err == nil {
+		slot.Close()
+		t.Fatal("missing authentication file treated as a legacy session")
+	}
+	pub, _, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := ssh.NewPublicKey(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, append([]byte("publickey "), ssh.MarshalAuthorizedKey(key)...), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for range 5 {
+		slot, err := reserveViewerSlot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = slot.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
