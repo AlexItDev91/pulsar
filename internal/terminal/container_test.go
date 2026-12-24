@@ -39,11 +39,11 @@ func TestContainerMetricHistory(t *testing.T) {
 	}
 	check(8, "CPU", "160.0%", "▂↑")
 	check(9, "RAM", "25%", "512.0 MiB", "2048.0 MiB", "▄▂")
-	check(11, "READ", "4.0 MiB/s", "█▅")
-	check(12, "WRITE", "4.0 MiB/s", "▃█")
-	check(14, "NET RX", "1.0 Mb/s", "█▃")
-	check(15, "NET TX", "2.0 Mb/s", "▅█")
-	for y, n := range map[int]int{8: 16, 9: 4, 11: 8, 12: 16, 14: 4, 15: 16} {
+	check(11, "READ", "4.0 MiB/s", "▇▄")
+	check(12, "WRITE", "4.0 MiB/s", "▂▄")
+	check(14, "NET RX", "1.0 Mb/s", "▄▂")
+	check(15, "NET TX", "2.0 Mb/s", "▂▂")
+	for y, n := range map[int]int{8: 16, 9: 4, 11: 6, 12: 6, 14: 2, 15: 3} {
 		if got := strings.Count(screenLine(s, y), "━"); got != n {
 			t.Errorf("row %d: %d filled cells, want %d", y, got, n)
 		}
@@ -54,8 +54,8 @@ func TestContainerMetricHistory(t *testing.T) {
 	d.Accept(f)
 	d.Draw(s, f.At)
 	check(9, "512.0 MiB", "--", "▄▂")
-	check(11, "--", "█▅")
-	check(15, "▅█ █")
+	check(11, "--", "▇▄")
+	check(15, "▂▂ ▂")
 	for _, y := range []int{9, 11} {
 		if strings.Contains(screenLine(s, y), "━") {
 			t.Error("invented bar for missing data")
@@ -72,12 +72,12 @@ func TestContainerHistoryWindow(t *testing.T) {
 	d.Accept(f)
 	for i := 0; i < historySize; i++ {
 		f.Seq++
-		f.Items[0].Metrics.Read = p.Value(mib)
+		f.Items[0].Metrics.Read = p.Value(50 * mib)
 		d.Accept(f)
 	}
 	d.detail = f.Items[0].ID
 	d.Draw(s, f.At)
-	if line := screenLine(s, 11); !strings.Contains(line, strings.Repeat("█", historySize)) || !strings.Contains(line, strings.Repeat("━", 16)) {
+	if line := screenLine(s, 11); !strings.Contains(line, strings.Repeat("▅", historySize)) || strings.Count(line, "━") != 8 {
 		t.Fatal(line)
 	}
 	d.ASCII = true

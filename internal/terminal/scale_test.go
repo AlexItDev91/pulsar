@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	p "github.com/AlexItDev91/pulsar/internal/protocol"
@@ -55,7 +56,7 @@ func TestUtilizationHistoryUsesFixedPercentages(t *testing.T) {
 	f.Host.Capacity = p.Value(100)
 	f.Host.Disk = p.Value(750)
 	f.Host.DiskTotal = p.Value(1000)
-	f.Host.Read = p.Value(50)
+	f.Host.Read = p.Value(50 * mib)
 	d.Accept(f)
 	check := func(x, y int, want string) {
 		t.Helper()
@@ -70,7 +71,7 @@ func TestUtilizationHistoryUsesFixedPercentages(t *testing.T) {
 	check(10, 15, "▄")
 	f.Seq++
 	f.Host.Capacity = p.Value(200)
-	f.Host.Read = p.Value(100)
+	f.Host.Read = p.Value(100 * mib)
 	d.Accept(f)
 	f.Seq++
 	f.Host.Capacity = p.Value(0)
@@ -134,6 +135,47 @@ func TestPercentGlyphBoundaries(t *testing.T) {
 	} {
 		if percentGlyph(tc.n, false) != tc.block || percentGlyph(tc.n, true) != tc.ascii {
 			t.Errorf("unexpected level for %g%%", tc.n)
+		}
+	}
+}
+
+func TestTransferCeilings(t *testing.T) {
+	s := healthScreen(t)
+	var d Dashboard
+	f := DemoFrame(0, 1)
+	f.Items = f.Items[:2]
+	f.Host.Read = p.Value(5 * mib)
+	f.Host.RX = p.Value(5 * 125000)
+	d.Accept(f)
+	d.detail = "@host"
+	d.Draw(s, f.At)
+	for _, y := range []int{12, 14} {
+		if got, _, _ := s.Get(88, y); got != "▅" {
+			t.Errorf("initial half scale: got %s", got)
+		}
+	}
+	f.Seq++
+	f.Host.Read = p.Value(40 * mib)
+	f.Items[0].Metrics.Read = p.Value(20 * mib)
+	f.Items[1].Metrics.Read = p.Value(80 * mib)
+	f.Items[0].Metrics.RX = p.Value(20 * 125000)
+	d.Accept(f)
+	f.Seq++
+	f.Items[0].Metrics = p.Metrics{}
+	d.Accept(f)
+	f.Seq += historySize + 1
+	f.Host.Read = p.Value(5 * mib)
+	f.Items[0].Metrics = p.Metrics{Read: p.Value(5 * mib), Write: p.Value(5 * mib), RX: p.Value(5 * 125000), TX: p.Value(5 * 125000)}
+	d.Accept(f)
+	d.Draw(s, f.At)
+	if got, _, _ := s.Get(117, 12); got != "▂" {
+		t.Errorf("host peak lost: %s", got)
+	}
+	d.detail = f.Items[0].ID
+	d.Draw(s, f.At)
+	for y, n := range map[int]int{11: 4, 12: 8, 14: 4, 15: 8} {
+		if line := screenLine(s, y); strings.Count(line, "━") != n {
+			t.Errorf("want %d filled cells: %s", n, line)
 		}
 	}
 }
