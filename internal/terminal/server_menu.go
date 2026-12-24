@@ -2,10 +2,20 @@ package terminal
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/gdamore/tcell/v2"
 )
+
+type ServerProfile struct {
+	ID, Node, Address string
+}
+
+func (s ServerProfile) label() string {
+	if s.ID == "" {
+		return ""
+	}
+	return s.Node + " / " + s.Address
+}
 
 // Keep the SSH stream running until a different profile is confirmed.
 func (d *Dashboard) serverKey(key tcell.Key, ch string) bool {
@@ -26,8 +36,8 @@ func (d *Dashboard) serverKey(key tcell.Key, ch string) bool {
 		d.cursor = max(0, d.cursor-1)
 	case key == tcell.KeyEnter:
 		d.picking = false
-		if label := d.Profiles[d.cursor]; label != d.Profile {
-			d.SwitchTo, _, _ = strings.Cut(label, " / ")
+		if next := d.Profiles[d.cursor]; next.ID != d.Profile.ID {
+			d.SwitchTo = next.ID
 		}
 	}
 	return true
@@ -45,7 +55,7 @@ func (d *Dashboard) drawServers(c canvas, y int) {
 			c.put(1, row, cyan, ">")
 			col = cyan
 		}
-		c.put(4, row, col, fitProfile(d.Profiles[i], c.w-16, c.ascii))
+		c.put(4, row, col, fitProfile(d.Profiles[i].ID+" : "+d.Profiles[i].label(), c.w-16, c.ascii))
 		if d.Profiles[i] == d.Profile {
 			c.put(c.w-9, row, green, "Current")
 		}

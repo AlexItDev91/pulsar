@@ -145,7 +145,7 @@ func (c canvas) gauge(y int, label string, n, limit p.Metric, col int32) {
 	c.put(32, y, col, desc)
 }
 
-// Profile IDs and environments are validated single-cell ASCII labels.
+// Node IDs and SSH addresses are validated single-cell ASCII labels.
 func fitProfile(profile string, width int, ascii bool) string {
 	if len(profile) <= width {
 		return profile
@@ -241,20 +241,21 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		}
 	}
 	available := right - margin - logoWidth - gap
+	profile := d.Profile.label()
 	stateRow := 0
-	if y > 1 && right < w-margin && available < max(len(state), len(d.Profile)) {
-		c.put(margin, y, amber, fitProfile(d.Profile, right-margin-len(state)-gap, c.ascii))
+	if y > 1 && available < max(len(state), len(profile)) {
+		c.put(margin, y, amber, fitProfile(profile, right-margin-len(state)-gap, c.ascii))
 		stateRow = y
 		y++
-	} else if d.Profile != "" {
+	} else if profile != "" {
 		end := right - len(state) - gap
-		if y > 1 && len(d.Profile) > available-len(state)-gap {
+		if y > 1 && len(profile) > available-len(state)-gap {
 			stateRow = 1
 			end = right
 		} else {
 			available -= len(state) + gap
 		}
-		label := fitProfile(d.Profile, available, c.ascii)
+		label := fitProfile(profile, available, c.ascii)
 		c.put(end-utf8.RuneCountInString(label), 0, amber, label)
 	}
 	c.put(right-len(state), stateRow, amber, state)
@@ -284,7 +285,11 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		d.processes.draw(c, y)
 		return
 	}
-	c.put(2, y, white, fmt.Sprintf("%.24s   %s UTC    #%d", d.frame.Name, d.frame.At.UTC().Format("15:04:05"), d.frame.Seq))
+	stamp := fmt.Sprintf("%s UTC    #%d", d.frame.At.UTC().Format("15:04:05"), d.frame.Seq)
+	if d.Profile.ID == "" {
+		stamp = fmt.Sprintf("%.24s   %s", d.frame.Name, stamp)
+	}
+	c.put(2, y, white, stamp)
 	if d.gaps > 0 {
 		c.put(side-18, y, amber, fmt.Sprintf("missed %d", d.gaps))
 	}
@@ -384,7 +389,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	}
 	const navigation = "ENTER Open  B Back  A All  I Issues"
 	actions := "H Host  P Processes  SPACE Pause  Q Quit"
-	if d.Demo || d.Profile != "" {
+	if d.Demo || d.Profile.ID != "" {
 		actions += "  S Servers"
 	}
 	help := navigation + "  " + actions
@@ -478,7 +483,7 @@ func (d *Dashboard) drawHostHistory(c canvas, y int, paused bool) {
 
 func (d *Dashboard) hostHelp(c canvas, paused bool) {
 	help := "H Host  P Processes  SPACE Pause  Q Quit"
-	if d.Profile != "" {
+	if d.Profile.ID != "" {
 		help += "   S Servers"
 	}
 	if paused {

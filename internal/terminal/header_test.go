@@ -14,20 +14,20 @@ func TestProfileHeaderResizesWithTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Fini()
-	d := Dashboard{Profile: "dravit / production"}
+	d := Dashboard{Profile: ServerProfile{ID: "office", Node: "web-01", Address: "192.0.2.10"}}
 	f := DemoFrame(0, 1)
 	d.Accept(f)
 	draw := func(width int, now time.Time) string {
 		s.SetSize(width, 24)
 		d.Draw(s, now)
 		var out strings.Builder
-		for y := 0; y < len(logo); y++ {
+		for y := 0; y <= len(logo); y++ {
 			var line strings.Builder
 			for x := 0; x < width; x++ {
 				r, _, _, _ := s.GetContent(x, y)
 				line.WriteRune(r)
 			}
-			if !d.ASCII && !strings.HasPrefix(line.String(), "  "+logo[y]) {
+			if !d.ASCII && y < len(logo) && !strings.HasPrefix(line.String(), "  "+logo[y]) {
 				t.Errorf("logo overwritten on row %d", y)
 			}
 			out.WriteString(line.String() + "\n")
@@ -36,20 +36,20 @@ func TestProfileHeaderResizesWithTerminal(t *testing.T) {
 	}
 	for _, w := range []int{120, 80, 83} {
 		header := draw(w, f.At)
-		if !strings.Contains(header, d.Profile) || !strings.Contains(header, "LIVE") {
+		if !strings.Contains(header, "web-01 / 192.0.2.10") || !strings.Contains(header, "LIVE") {
 			t.Errorf("width %d: %s", w, header)
 		}
 	}
-	d.Profile = strings.Repeat("a", 40) + " / production"
-	if h := draw(80, f.At.Add(time.Minute)); !strings.Contains(h, "… / production") || !strings.Contains(h, "STALE") {
+	d.Profile.Node = strings.Repeat("a", 40)
+	if h := draw(80, f.At.Add(time.Minute)); !strings.Contains(h, d.Profile.label()+"  ") || !strings.Contains(h, "STALE") {
 		t.Error(h)
 	}
-	if h := draw(120, f.At); !strings.Contains(h, d.Profile+"  LIVE") {
+	if h := draw(120, f.At); !strings.Contains(h, d.Profile.label()+"  LIVE") {
 		t.Error(h)
 	}
 	d.ASCII = true
 	d.Key(tcell.NewEventKey(tcell.KeyRune, ' ', tcell.ModNone))
-	if h := draw(60, f.At); !strings.Contains(h, "... / production  PAUSED") || !strings.Contains(h, "PULSAR") {
+	if h := draw(60, f.At); !strings.Contains(h, "... / 192.0.2.10  PAUSED") || !strings.Contains(h, "PULSAR") {
 		t.Error(h)
 	}
 }

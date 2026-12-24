@@ -32,12 +32,12 @@ type row struct {
 	metrics  p.Metrics
 }
 type Dashboard struct {
-	Profiles                  []string
+	Profiles                  []ServerProfile
 	SwitchTo                  string
 	picking                   bool
 	cursor                    int
 	topPage                   int
-	Profile                   string
+	Profile                   ServerProfile
 	Demo, ASCII, Mono         bool
 	Server                    int
 	frame                     p.Frame

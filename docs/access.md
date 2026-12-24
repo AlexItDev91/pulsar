@@ -20,16 +20,17 @@ Run `pulsar` as a regular user on macOS, Windows, or Linux. Ubuntu will be the f
 
 ```text
 PULSAR     Select server                         READ ONLY
-  NAME             ENVIRONMENT        ADDRESS
-› eu-main          production         main.example.invalid
-  eu-lab           staging            lab.example.invalid
+  ALIAS            NODE               ADDRESS
+› eu-main          web-01             192.0.2.10
+  eu-lab           web-02             lab.example.invalid
 
 ↑↓ Select    Enter Connect    q Quit
 ```
 
 - **No profiles.** Offer the setup wizard offline. With one profile, connect automatically. With several, always show the menu and optionally highlight the last selection. Accept a shortcut such as `pulsar eu-main` only for a known profile ID.
 - **Scope.** Each profile represents one machine. Show all its Compose projects within that profile. Project selection is a display filter. Enforce any visibility restrictions on the server before sending data.
-- **Switching.** Show the local profile name, environment, data age, and connection status on every screen. Pressing `s` closes the SSH process, clears the snapshot, and returns to the list. Start each session with a fresh snapshot and discard late messages from the previous host. Allow one active connection per window in the first release.
+- **Server identity.** The header shows the verified collector node ID and the configured SSH address. The installer defaults to the server hostname unless given `--name`. DNS names remain visible as entered. Nonstandard ports are included. The profile ID is a local alias for selection and CLI shortcuts.
+- **Switching.** Press **S** to select a server. Selecting the current profile or pressing **Esc** keeps the connection open. Selecting another profile closes the old connection and starts a fresh session.
 - **Disconnects.** Mark the last readings as stale. With a software key, retry network failures for the selected profile after 1, 2, 4, 8, and 15 seconds, then offer a manual retry. Stop immediately on authentication failure, a changed host key, or a protocol mismatch. On exit, terminate the child process and restore the terminal.
 
 ## Local configuration
@@ -46,9 +47,9 @@ Store only settings and public key material here. Protect files from tampering a
 
 | File | Contents |
 |---|---|
-| `servers.json` | Profile ID, label, environment, address, port, and expected host ID |
-| `known_hosts` | The verified **server public key** under a distinct profile alias. The client uses it to identify the server. |
-| `identities/<profile>.pub` | The **operator’s public key**. An administrator authorizes a copy on the server for `pulsar-view`. |
+| `<profile-id>.json` | Local alias, address, port, expected collector node ID, public keys and optional autoload filename |
+
+Source builds ignore the legacy `Environment` field. New profiles omit it. No enrollment or file migration is needed for existing users. The older alpha.1 client requires that field and cannot load profiles saved by the new client.
 
 ### Private keys
 
@@ -64,7 +65,7 @@ First launch opens the same wizard as `pulsar server add`. Allow cancellation be
 
 1. **Prepare the server independently.** An administrator installs the exporter and restricts `pulsar-view` through a trusted provider console or an established deployment system. Keep existing SSH access boundaries and open no new port. If SSH requires a private network, connect the device to it first.
 2. **Enroll the device.** The operator generates a dedicated key pair outside Pulsar using standard tools. The source client supports automatic loading or selection by fingerprint from an existing agent. Never request a private key or password. Display the selected public key and its SHA-256 fingerprint. The administrator verifies the fingerprint with the owner over a trusted channel and grants that key read-only access on the selected host.
-3. **Verify the server.** Enter the label, address, port, environment, and host ID. Paste the host public key from a trusted console or verified inventory. Display its SHA-256 fingerprint for comparison with the console. A key obtained solely from the new network address is insufficient. Offer no option to accept an unknown key. Avoid shared enrollment secrets and keep administrative credentials out of Pulsar.
+3. **Verify the server.** Enter the local alias, address, port, and host ID. Paste the host public key from a trusted console or verified inventory. Display its SHA-256 fingerprint for comparison with the console. A key obtained solely from the new network address is insufficient. Offer no option to accept an unknown key. Avoid shared enrollment secrets and keep administrative credentials out of Pulsar.
 4. **Test and save.** Use protected temporary files for the public settings. Verify the host before authenticating the operator. Open only the metrics stream and check the protocol version and host ID. Save the profile on success. Preserve existing settings on failure. Reusing a profile name must never replace a trusted key. Use the separate rotation procedure.
 5. **Reconnect.** Select an enrolled profile. Hardware confirmation requires explicit operator action after disconnects. Never prompt repeatedly in the background. Close the session when the device locks or the client exits. After sleep, recheck the connection and snapshot freshness.
 

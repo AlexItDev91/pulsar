@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"runtime"
 	"strconv"
@@ -37,6 +38,14 @@ func (q prompt) index(count int) (int, error) {
 	}
 	return i - 1, nil
 }
+func serverProfile(v access.Profile) terminal.ServerProfile {
+	address := v.Host
+	if v.Port != 22 {
+		address = net.JoinHostPort(v.Host, strconv.Itoa(v.Port))
+	}
+	return terminal.ServerProfile{ID: v.ID, Node: v.Node, Address: address}
+}
+
 func choose(list []access.Profile, id string, q prompt) (access.Profile, error) {
 	if id != "" {
 		for _, v := range list {
@@ -51,7 +60,7 @@ func choose(list []access.Profile, id string, q prompt) (access.Profile, error) 
 	}
 	fmt.Fprintln(q.out, "PULSAR     Select server    READ ONLY")
 	for i, v := range list {
-		fmt.Fprintf(q.out, "%2d  %-20s %-12s %s\n", i+1, v.ID, v.Environment, v.Host)
+		fmt.Fprintf(q.out, "%2d  %-20s %-12s %s\n", i+1, v.ID, v.Node, serverProfile(v).Address)
 	}
 	i, e := q.index(len(list))
 	if e != nil {
@@ -142,8 +151,7 @@ func (q prompt) enroll(ctx context.Context, store access.Store) error {
 		return e
 	}
 	fmt.Fprintln(q.out, "Authorize this public key on the server:", v.Identity)
-	v.ID = q.ask("Profile ID:")
-	v.Environment = q.ask("Environment:")
+	v.ID = q.ask("Profile ID (local alias):")
 	v.Host = q.ask("Host:")
 	if port := q.ask("Port [22]:"); port != "" {
 		v.Port, _ = strconv.Atoi(port)
@@ -202,7 +210,7 @@ func remote(args []string, d terminal.Dashboard, once bool) error {
 			return q.enroll(ctx, store)
 		case "list":
 			for _, v := range list {
-				fmt.Printf("%-18s %-14s %s:%d\n", v.ID, v.Environment, v.Host, v.Port)
+				fmt.Printf("%-18s %-14s %s\n", v.ID, v.Node, serverProfile(v).Address)
 			}
 			return nil
 		}
@@ -234,9 +242,9 @@ func remote(args []string, d terminal.Dashboard, once bool) error {
 		}
 		view := d
 		for _, server := range list {
-			view.Profiles = append(view.Profiles, server.ID+" / "+server.Environment)
+			view.Profiles = append(view.Profiles, serverProfile(server))
 		}
-		view.Profile = v.ID + " / " + v.Environment
+		view.Profile = serverProfile(v)
 		session, e := v.Open(ctx)
 		if e != nil {
 			return e

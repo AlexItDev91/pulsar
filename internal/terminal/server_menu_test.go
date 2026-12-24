@@ -6,7 +6,7 @@ import (
 )
 
 func TestRemoteServerMenu(t *testing.T) {
-	for _, profiles := range [][]string{{"one / production"}, {"one / production", "two / test"}} {
+	for _, profiles := range [][]ServerProfile{{{ID: "one", Node: "web", Address: "192.0.2.1"}}, {{ID: "one", Node: "web", Address: "192.0.2.1"}, {ID: "two", Node: "web", Address: "192.0.2.1"}}} {
 		d := Dashboard{Profile: profiles[0], Profiles: profiles}
 		d.Accept(DemoFrame(0, 1))
 		press := func(key tcell.Key, ch rune) {

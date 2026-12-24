@@ -18,14 +18,13 @@ import (
 )
 
 type Profile struct {
-	ID          string
-	Environment string
-	Host        string
-	Port        int
-	Node        string
-	HostKey     string
-	Identity    string
-	Autoload    string `json:",omitempty"`
+	ID       string
+	Host     string
+	Port     int
+	Node     string
+	HostKey  string
+	Identity string
+	Autoload string `json:",omitempty"`
 }
 
 // InstallCommand is reserved because the CLI accepts a bare profile ID.
@@ -75,8 +74,8 @@ func (v Profile) Validate() error {
 	if v.ID == InstallCommand {
 		return errors.New("profile ID is reserved for the " + InstallCommand + " command")
 	}
-	if !idPattern.MatchString(v.ID) || !validHost(v.Host) || v.Port < 1 || v.Port > 65535 || !p.ValidLabel(v.Node) || !p.ValidLabel(v.Environment) {
-		return errors.New("invalid profile ID, address, port, environment or node ID")
+	if !idPattern.MatchString(v.ID) || !validHost(v.Host) || v.Port < 1 || v.Port > 65535 || !p.ValidLabel(v.Node) {
+		return errors.New("invalid profile ID, address, port or node ID")
 	}
 	for _, key := range []string{v.HostKey, v.Identity} {
 		canonical, _, e := PublicKey(key)
@@ -172,13 +171,17 @@ func (s Store) List() ([]Profile, error) {
 		if e != nil {
 			return nil, e
 		}
-		var v Profile
+		// Older clients stored an environment on the host. Read it only for compatibility.
+		var saved struct {
+			Profile
+			Environment string
+		}
 		dec := json.NewDecoder(bytes.NewReader(b))
 		dec.DisallowUnknownFields()
-		if dec.Decode(&v) != nil || dec.Decode(new(any)) != io.EOF || v.Validate() != nil || f.Name() != v.ID+".json" {
+		if dec.Decode(&saved) != nil || dec.Decode(new(any)) != io.EOF || saved.Validate() != nil || f.Name() != saved.ID+".json" {
 			return nil, errors.New("invalid Pulsar profile in configuration directory")
 		}
-		profiles = append(profiles, v)
+		profiles = append(profiles, saved.Profile)
 	}
 	return profiles, nil
 }
