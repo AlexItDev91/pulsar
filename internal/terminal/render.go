@@ -127,6 +127,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		c.put(0, 0, amber, "PULSAR  60x16 minimum   q quit")
 		return
 	}
+	paused := d.paused != nil
 	state := "LIVE"
 	if d.frame.Stale(now) {
 		state = "STALE"
@@ -178,11 +179,12 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		return
 	}
 	m := d.frame.Host
+	inline := d.frame.Docker != p.Disabled || h-y < 15
 	if m.CPU.State != p.Unsupported {
 		c.gauge(y, "CPU", m.CPU, p.Value(100), cyan)
 		c.gauge(y+1, "RAM", m.Memory, m.Capacity, violet)
 		c.gauge(y+2, "DISK", m.Disk, m.DiskTotal, muted)
-		if w >= 90 {
+		if w >= 90 && inline {
 			c.graph(w-32, y, cyan, d.history["CPU"])
 			c.graph(w-32, y+1, violet, d.history["RAM"])
 		}
@@ -191,7 +193,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		c.put(30, y, cyan, "RX   "+number(m.RX, 125000, " Mb/s"))
 		c.put(2, y+1, violet, "WRITE  "+number(m.Write, mib, " MiB/s"))
 		c.put(30, y+1, violet, "TX   "+number(m.TX, 125000, " Mb/s"))
-		if w >= 116 {
+		if w >= 116 && inline {
 			c.graph(w-64, y, cyan, d.history["READ"])
 			c.graph(w-64, y+1, violet, d.history["WRITE"])
 			c.graph(w-32, y, cyan, d.history["RX"])
@@ -204,6 +206,10 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	}
 	c.rule(y)
 	y++
+	if d.frame.Docker == p.Disabled {
+		d.drawHostHistory(c, y, paused)
+		return
+	}
 	header := "PROJECT"
 	key := "p:"
 	if d.all || d.project != "" {
@@ -223,9 +229,6 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		msg := "No matching containers"
 		if d.frame.Docker == p.Unknown {
 			msg = "Docker unavailable or inventory too large"
-		}
-		if d.frame.Docker == p.Disabled {
-			msg = "Docker monitoring disabled"
 		}
 		c.put(2, y, amber, msg)
 	}
@@ -318,4 +321,27 @@ func (d *Dashboard) drawDetail(c canvas, y int) {
 		y++
 	}
 	c.put(2, c.h-1, muted, "b back   Space pause   q quit")
+}
+
+func (d *Dashboard) drawHostHistory(c canvas, y int, paused bool) {
+	if d.frame.Host.CPU.State != p.Unsupported && c.h-y >= 9 {
+		c.put(2, y, muted, "HOST HISTORY / last 30 samples (auto)")
+		for i, name := range []string{"CPU", "RAM", "READ", "WRITE", "RX", "TX"} {
+			col := int32(cyan)
+			if i%2 == 1 {
+				col = violet
+			}
+			c.put(2, y+i+1, col, name)
+			c.graph(10, y+i+1, col, d.history[name])
+		}
+	}
+	c.rule(c.h - 2)
+	help := "h host   Space pause   q quit"
+	if d.Profile != "" {
+		help += "   s servers"
+	}
+	if paused {
+		help = "Space resume   q quit"
+	}
+	c.put(2, c.h-1, muted, help)
 }

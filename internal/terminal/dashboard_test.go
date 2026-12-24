@@ -81,3 +81,33 @@ func TestSelectionAndGaps(t *testing.T) {
 		}
 	}
 }
+
+func TestStandaloneHostScreen(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if e := s.Init(); e != nil {
+		t.Fatal(e)
+	}
+	defer s.Fini()
+	s.SetSize(100, 24)
+	var d Dashboard
+	f := DemoFrame(0, 1)
+	f.Items = nil
+	f.Docker = p.Disabled
+	d.Accept(f)
+	d.Draw(s, time.Now())
+	cells, _, _ := s.GetContents()
+	var out strings.Builder
+	for _, c := range cells {
+		out.WriteString(string(c.Runes))
+	}
+	for _, word := range []string{"Docker", "PROJECT", "CONTAINER", "i issues"} {
+		if strings.Contains(out.String(), word) {
+			t.Errorf("irrelevant %q in host view", word)
+		}
+	}
+	for _, word := range []string{"CPU", "RAM", "DISK", "READ", "WRITE", "RX", "TX", "Space pause"} {
+		if !strings.Contains(out.String(), word) {
+			t.Errorf("missing %q", word)
+		}
+	}
+}

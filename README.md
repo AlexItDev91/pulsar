@@ -1,6 +1,6 @@
 # Pulsar
 
-Pulsar is a terminal monitor for Linux servers and Docker containers. The design pairs a read-only SSH client for macOS, Windows, and Linux with a Linux agent that watches services and collects metrics even when every terminal is closed.
+Pulsar monitors Linux servers from the terminal. It runs directly on the host without Docker. A local collector tracks CPU, memory, disk usage, disk I/O and network traffic. A read-only SSH client displays the results on macOS, Windows or Linux. Container metrics are optional.
 
 **Status — public alpha for disposable test machines.** [Download v0.1.0-alpha.1](https://github.com/AlexItDev91/pulsar/releases/tag/v0.1.0-alpha.1) and follow the [verification and SSH setup guide](docs/alpha.md). The collector runs under systemd. Alerts, application monitoring and automatic recovery remain planned.
 
@@ -18,7 +18,17 @@ go run ./cmd/pulsar --demo
 
 Use the arrow keys and Enter to inspect a project and a container. Press **b** to go back, **h** for the host, **a** for all containers, **i** to filter for stopped containers, **s** to select a demo server, **Space** to pause the display, and **q** to quit. Use `--ascii` for plain glyphs and set `NO_COLOR` to disable color.
 
-### Local Docker on macOS or Linux
+### Linux host
+
+```sh
+go build -o ./collector ./cmd/collector
+go build -o ./pulsar ./cmd/pulsar
+./collector --stdout | ./pulsar --stdin
+```
+
+Run the collector on the Linux host for host-level counters. On macOS, Docker metrics are available but Linux host metrics are not. Use [the local testing guide](docs/local.md) for shared snapshots, offline checks, and current measurement limits.
+
+### Optional container monitoring on macOS or Linux
 
 Build both binaries and run the collector from a trusted local account that already has permission to use Docker.
 
@@ -29,14 +39,6 @@ go build -o ./pulsar ./cmd/pulsar
 ```
 
 For Docker Desktop on macOS, the socket may be at `$HOME/.docker/run/docker.sock`. The prototype uses a local Unix socket directly and does not resolve Docker contexts. Only the collector needs access to the Docker API. It issues read requests, but access to the socket itself is privileged. Do not expose it over a network or grant access to untrusted users. The dashboard can display local project and container names.
-
-### Linux host without Docker
-
-```sh
-./collector --stdout | ./pulsar --stdin
-```
-
-Run the collector on the Linux host for host-level counters. On macOS, Docker metrics are available but Linux host metrics are not. Use [the local testing guide](docs/local.md) for shared snapshots, offline checks, and current measurement limits.
 
 ## How it will work
 
