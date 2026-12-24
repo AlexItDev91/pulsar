@@ -229,19 +229,33 @@ func TestLiveListKeepsNameAndPIDOrder(t *testing.T) {
 		if seq == 1 {
 			d.Key(tcell.NewEventKey(tcell.KeyRune, 'P', 0))
 		}
-		d.Draw(s, f.At)
-		cells, _, _ := s.GetContents()
-		var out strings.Builder
-		for _, cell := range cells {
-			out.WriteString(string(cell.Runes))
-		}
-		last := -1
-		for _, pid := range []string{"4211", "4212", "4213", "4214"} {
-			pos := strings.Index(out.String(), pid)
-			if pos <= last {
-				t.Errorf("frame %d: unexpected position of PID %s", seq, pid)
+		checkOrder := func(pids ...string) {
+			t.Helper()
+			d.Draw(s, f.At)
+			cells, _, _ := s.GetContents()
+			var out strings.Builder
+			for _, cell := range cells {
+				out.WriteString(string(cell.Runes))
 			}
-			last = pos
+			last := -1
+			for _, pid := range pids {
+				pos := strings.Index(out.String(), pid)
+				if pos <= last {
+					t.Errorf("frame %d: unexpected position of PID %s", seq, pid)
+				}
+				last = pos
+			}
+		}
+		checkOrder("4211", "4212", "4213", "4214")
+		if seq == 2 {
+			for _, order := range [][]string{
+				{"4212", "4214", "4211", "4213"},
+				{"4214", "4212", "4211", "4213"},
+				{"4211", "4212", "4213", "4214"},
+			} {
+				d.Key(tcell.NewEventKey(tcell.KeyRune, 'M', 0))
+				checkOrder(order...)
+			}
 		}
 		if f.Live[0].PID != 4213 {
 			t.Fatal("drawing changed the source snapshot")
