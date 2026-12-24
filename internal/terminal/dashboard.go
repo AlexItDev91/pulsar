@@ -36,6 +36,7 @@ type Dashboard struct {
 	SwitchTo                  string
 	picking                   bool
 	cursor                    int
+	topPage                   int
 	Profile                   string
 	Demo, ASCII, Mono         bool
 	Server                    int
@@ -214,6 +215,8 @@ func (d *Dashboard) Key(ev *tcell.EventKey) bool {
 			frozen.history[k] = v
 		}
 		d.paused = &frozen
+	case "t":
+		d.topPage++
 	case "h":
 		d.detail = "@host"
 	case "s":

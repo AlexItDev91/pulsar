@@ -68,3 +68,60 @@ func TestProcessHistoryAfterExit(t *testing.T) {
 		t.Fatal(text)
 	}
 }
+
+func TestOverviewCPUList(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if e := s.Init(); e != nil {
+		t.Fatal(e)
+	}
+	defer s.Fini()
+	for _, docker := range []p.State{p.OK, p.Disabled} {
+		f := DemoFrame(0, 1)
+		f.Docker = docker
+		f.Live = nil
+		for i := 1; i <= 11; i++ {
+			f.Live = append(f.Live, p.Process{PID: 3000 + i, Name: "job-" + string(rune('a'+i-1)), CPU: p.Value(float64(i)), RSS: uint64(12-i) * mib})
+		}
+		var d Dashboard
+		d.Accept(f)
+		for _, width := range []int{80, 120, 150} {
+			if docker == p.OK && width == 80 {
+				continue
+			}
+			s.SetSize(width, 24)
+			d.Draw(s, f.At)
+			cells, _, _ := s.GetContents()
+			var out strings.Builder
+			for _, c := range cells {
+				out.WriteString(string(c.Runes))
+			}
+			text := out.String()
+			for _, want := range []string{"TOP CPU", "PID", "CPU", "RAM", "job-k", "3011", "11.0%", "1.0 MiB", "job-b", "P Processes"} {
+				if !strings.Contains(text, want) {
+					t.Fatalf("%d: missing %s", width, want)
+				}
+			}
+			if width >= 104 {
+				cpu, ram, ok := strings.Cut(text, "TOP RAM")
+				if !ok || !strings.Contains(ram, "job-a") || !strings.Contains(ram, "job-j") || strings.Contains(ram, "job-k") || strings.Contains(cpu, "job-a") {
+					t.Fatal("missing or incorrect stacked rankings")
+				}
+			} else {
+				d.Key(tcell.NewEventKey(tcell.KeyRune, 't', 0))
+				d.Draw(s, f.At)
+				cells, _, _ = s.GetContents()
+				var page strings.Builder
+				for _, c := range cells {
+					page.WriteString(string(c.Runes))
+				}
+				if !strings.Contains(page.String(), "TOP RAM") || !strings.Contains(page.String(), "job-a") {
+					t.Fatal("missing RAM page")
+				}
+				d.Key(tcell.NewEventKey(tcell.KeyRune, 't', 0))
+			}
+			if strings.Index(text, "job-b") < strings.Index(text, "job-k") {
+				t.Fatal("wrong ranking")
+			}
+		}
+	}
+}

@@ -55,7 +55,8 @@ func (t *Processes) Sample(f *p.Frame) {
 	if len(list) == 0 {
 		return
 	}
-	s := t.rank(list, total, now)
-	s.At, s.HostCPU, s.Partial = f.At, f.Host.CPU, partial
+	s, live := t.rank(list, total, now)
+	s.At, s.HostCPU, s.Partial = f.At, f.Host.CPU, partial || s.Partial
+	f.Live = live
 	f.Processes = &s
 }

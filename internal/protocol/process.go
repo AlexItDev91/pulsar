@@ -6,14 +6,16 @@ import (
 )
 
 const (
-	TopProcesses  = 5
-	ProcessWindow = 5 * time.Minute
-	MaxSamples    = int(ProcessWindow / time.Second)
+	TopProcesses     = 5
+	MaxLiveProcesses = 2048
+	ProcessWindow    = 5 * time.Minute
+	MaxSamples       = int(ProcessWindow / time.Second)
 )
 
 // Start is the process start tick since boot. CPU is a share of the host.
 type Process struct {
 	PID   int
+	PPID  int `json:",omitempty"`
 	Start uint64
 	Name  string
 	CPU   Metric
@@ -45,6 +47,10 @@ func validShare(v Metric) bool {
 	return (v.State == Unknown && v.N == 0) || (v.State == OK && v.N >= 0 && v.N <= 100 && !math.IsNaN(v.N))
 }
 
+func (r Process) valid() bool {
+	return r.PID > 0 && r.PPID >= 0 && len(r.Name) <= 32 && ValidLabel(r.Name) && validShare(r.CPU)
+}
+
 func (s ProcessSample) valid() bool {
 	if s.At.IsZero() || !validShare(s.HostCPU) {
 		return false
@@ -54,7 +60,7 @@ func (s ProcessSample) valid() bool {
 			return false
 		}
 		for j, r := range rows {
-			if r.PID <= 0 || len(r.Name) > 32 || !ValidLabel(r.Name) || !validShare(r.CPU) || i == 0 && r.CPU.State != OK {
+			if !r.valid() || i == 0 && r.CPU.State != OK {
 				return false
 			}
 			for _, before := range rows[:j] {
@@ -69,10 +75,20 @@ func (s ProcessSample) valid() bool {
 
 func (f Frame) validProcesses() bool {
 	if f.Processes == nil {
-		return len(f.Recent) == 0
+		return len(f.Recent) == 0 && len(f.Live) == 0
 	}
 	if !f.Processes.At.Equal(f.At) || !f.Processes.valid() || len(f.Recent) >= MaxSamples {
 		return false
+	}
+	if len(f.Live) > MaxLiveProcesses {
+		return false
+	}
+	seen := make(map[int]bool, len(f.Live))
+	for _, r := range f.Live {
+		if !r.valid() || seen[r.PID] {
+			return false
+		}
+		seen[r.PID] = true
 	}
 	last := f.At.Add(-ProcessWindow)
 	for _, s := range f.Recent {

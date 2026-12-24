@@ -64,6 +64,7 @@ func TestProcessBacklogOnlyOnConnect(t *testing.T) {
 		f.Seq = n
 		f.At = start.Add(time.Duration(n) * time.Second)
 		f.Processes = &p.ProcessSample{At: f.At, CPU: []p.Process{{PID: int(n), Start: 1, Name: "worker", CPU: p.Value(80)}}}
+		f.Live = f.Processes.CPU
 		if e := h.Publish(f); e != nil {
 			t.Fatal(e)
 		}
@@ -78,7 +79,7 @@ func TestProcessBacklogOnlyOnConnect(t *testing.T) {
 	c.SetReadDeadline(time.Now().Add(3 * time.Second))
 	r := p.NewReader(c)
 	first, e := r.Next()
-	if e != nil || len(first.Recent) != 1 || first.Recent[0].CPU[0].PID != 1 {
+	if e != nil || len(first.Live) != 1 || first.Live[0].PID != 2 || len(first.Recent) != 1 || first.Recent[0].CPU[0].PID != 1 {
 		t.Fatal(e, first)
 	}
 	publish(3)

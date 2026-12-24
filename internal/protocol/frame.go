@@ -53,6 +53,7 @@ type Frame struct {
 	Host             Metrics
 	Items            []Item
 	Docker           State
+	Live             []Process      `json:",omitempty"`
 	Processes        *ProcessSample `json:",omitempty"`
 	Recent           ProcessHistory `json:",omitempty"`
 }

@@ -53,13 +53,19 @@ func (c canvas) put(x, y int, color int32, s string) {
 		x++
 	}
 }
-func (c canvas) rule(y int) {
+func (c canvas) rule(y int) { c.ruleWidth(y, c.w) }
+func (c canvas) ruleWidth(y, width int) {
 	ch := "─"
 	if c.ascii {
 		ch = "-"
 	}
-	c.put(0, y, 0x35485f, strings.Repeat(ch, c.w))
+	c.put(0, y, 0x35485f, strings.Repeat(ch, width))
 }
+func (c canvas) trend(x, y int, col int32, data series, end int) {
+	data.samples = data.samples[max(0, len(data.samples)-(end-x-1)):]
+	c.graph(x, y, col, data)
+}
+
 func (c canvas) graph(x, y int, col int32, data series) {
 	if data.percent {
 		for i, m := range data.samples {
@@ -194,7 +200,9 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	active := d
 	paused := d.paused != nil
 	state := "LIVE"
-	if d.processes.open && !d.processes.selected.IsZero() {
+	if d.processes.open && d.processes.list.frozen != nil {
+		state = "PAUSED"
+	} else if d.processes.open && !d.processes.selected.IsZero() {
 		state = "HISTORY"
 	} else if d.frame.Stale(now) {
 		state = "STALE"
@@ -222,10 +230,23 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		state = "DEMO  " + state
 	}
 	const gap = 2
+	side := w
 	right := w - margin
+	if w >= 104 && !active.picking && !d.menu && !d.processes.open && d.detail == "" && len(d.frame.Live) > 0 {
+		side = w - 47
+		start := max(0, min(y+2, h-2-2*(1+min(len(d.frame.Live), overviewLimit))))
+		c.rankings(side+1, start, h-2-start, d)
+		if start <= y {
+			right = side - margin
+		}
+	}
 	available := right - margin - logoWidth - gap
 	stateRow := 0
-	if d.Profile != "" {
+	if y > 1 && right < w-margin && available < max(len(state), len(d.Profile)) {
+		c.put(margin, y, amber, fitProfile(d.Profile, right-margin-len(state)-gap, c.ascii))
+		stateRow = y
+		y++
+	} else if d.Profile != "" {
 		end := right - len(state) - gap
 		if y > 1 && len(d.Profile) > available-len(state)-gap {
 			stateRow = 1
@@ -250,7 +271,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		c.put(2, h-1, muted, "UP/DOWN Select   ENTER Connect   Q Quit")
 		return
 	}
-	c.rule(y)
+	c.ruleWidth(y, side)
 	y++
 	if d.frame.Seq == 0 {
 		c.put(2, y, muted, "Waiting for first snapshot...")
@@ -262,7 +283,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	}
 	c.put(2, y, white, fmt.Sprintf("%.24s   %s UTC    #%d", d.frame.Name, d.frame.At.UTC().Format("15:04:05"), d.frame.Seq))
 	if d.gaps > 0 {
-		c.put(w-18, y, amber, fmt.Sprintf("missed %d", d.gaps))
+		c.put(side-18, y, amber, fmt.Sprintf("missed %d", d.gaps))
 	}
 	y++
 	if d.detail != "" {
@@ -270,33 +291,43 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		return
 	}
 	m := d.frame.Host
-	inline := d.frame.Docker != p.Disabled || h-y < 15
+	inline := d.frame.Docker != p.Disabled || h-y < 15 || side == w && len(d.frame.Live) > 0
 	if m.CPU.State != p.Unsupported {
 		c.gauge(y, "CPU", m.CPU, p.Value(100), cyan)
 		c.gauge(y+1, "RAM", m.Memory, m.Capacity, violet)
 		c.gauge(y+2, "DISK", m.Disk, m.DiskTotal, muted)
-		if w >= 90 && inline {
-			c.graph(w-32, y, cyan, d.history["CPU"])
-			c.graph(w-32, y+1, violet, d.history["RAM"])
-
+		if side >= 66 && inline {
+			x := max(56, side-32)
+			c.trend(x, y, cyan, d.history["CPU"], side)
+			c.trend(x, y+1, violet, d.history["RAM"], side)
 		}
 		y += 3
 		c.put(2, y, cyan, "READ   "+number(m.Read, mib, " MiB/s"))
 		c.put(30, y, cyan, "RX   "+number(m.RX, 125000, " Mb/s"))
 		c.put(2, y+1, violet, "WRITE  "+number(m.Write, mib, " MiB/s"))
 		c.put(30, y+1, violet, "TX   "+number(m.TX, 125000, " Mb/s"))
-		if w >= 116 && inline {
-			c.graph(w-64, y, cyan, d.history["READ"])
-			c.graph(w-64, y+1, violet, d.history["WRITE"])
-			c.graph(w-32, y, cyan, d.history["RX"])
-			c.graph(w-32, y+1, violet, d.history["TX"])
+		if side >= 116 && inline {
+			c.graph(side-64, y, cyan, d.history["READ"])
+			c.graph(side-64, y+1, violet, d.history["WRITE"])
+			c.graph(side-32, y, cyan, d.history["RX"])
+			c.graph(side-32, y+1, violet, d.history["TX"])
 		}
 		y += 2
 	} else {
 		c.put(2, y, muted, "Linux host counters unavailable on this platform")
 		y++
 	}
-	c.rule(y)
+	if side == w && len(d.frame.Live) > 0 {
+		if d.frame.Docker == p.Disabled {
+			c.rankings(2, y, h-y-1, d)
+			d.hostHelp(c, paused)
+			return
+		}
+		if h-y >= 7 {
+			y += c.rankings(2, y, h-y-5, d)
+		}
+	}
+	c.ruleWidth(y, side)
 	y++
 	if d.frame.Docker == p.Disabled {
 		d.drawHostHistory(c, y, paused)
@@ -312,8 +343,10 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		header = "STOPPED " + header
 	}
 	c.put(4, y, muted, fmt.Sprintf("%-21.21s STATE     CPU       MEMORY", header))
-	if w >= 88 {
+	if side >= 88 {
 		c.put(56, y, muted, "CPU / 30 samples (100% per core)")
+	} else if side >= 66 {
+		c.put(56, y, muted, "CPU Trend")
 	}
 	y++
 	rows := d.rows()
@@ -341,8 +374,8 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		c.row(y, r.name, r.id == d.selected)
 		c.put(26, y, col, status)
 		c.put(32, y, white, fmt.Sprintf("%7s %12s", number(r.metrics.CPU, 1, "%"), number(r.metrics.Memory, mib, " MiB")))
-		if w >= 88 {
-			c.graph(56, y, cyan, d.history[key+r.id])
+		if side >= 66 {
+			c.trend(56, y, cyan, d.history[key+r.id], side)
 		}
 		y++
 	}
@@ -421,8 +454,8 @@ func (d *Dashboard) drawDetail(c canvas, y int) {
 
 func (d *Dashboard) drawHostHistory(c canvas, y int, paused bool) {
 	if d.frame.Host.CPU.State != p.Unsupported && c.h-y >= 9 {
-		c.put(2, y, muted, "HOST HISTORY / 30 samples   0-100%   I/O and network: auto")
-		if d.frame.Processes != nil && c.w >= 104 {
+		c.put(2, y, muted, "HOST HISTORY / 30 samples   0-100%   I/O + NET: auto")
+		if d.frame.Processes != nil && len(d.frame.Live) == 0 && c.w >= 104 {
 			c.processTables(42, y+1, *d.frame.Processes)
 		}
 		for i, name := range []string{"CPU", "RAM", "READ", "WRITE", "RX", "TX"} {
@@ -437,6 +470,10 @@ func (d *Dashboard) drawHostHistory(c canvas, y int, paused bool) {
 		}
 	}
 	c.rule(c.h - 2)
+	d.hostHelp(c, paused)
+}
+
+func (d *Dashboard) hostHelp(c canvas, paused bool) {
 	help := "H Host  P Processes  SPACE Pause  Q Quit"
 	if d.Profile != "" {
 		help += "   S Servers"

@@ -40,3 +40,19 @@ func TestProcessHistory(t *testing.T) {
 		t.Fatal("invalid history")
 	}
 }
+
+func TestLiveProcesses(t *testing.T) {
+	f := New("node", "boot", 1)
+	f.Processes = &ProcessSample{At: f.At}
+	r := Process{PID: 7, PPID: 1, Name: "idle", CPU: Value(0)}
+	f.Live = []Process{r}
+	if f.Validate() != nil {
+		t.Fatal("valid live process rejected")
+	}
+	for _, bad := range [][]Process{{r, r}, {{PID: 2, Name: "bad\x1b"}}, {{PID: 3, PPID: -1, Name: "idle"}}, {{PID: 4, Name: "idle", CPU: Value(101)}}} {
+		f.Live = bad
+		if f.Validate() == nil {
+			t.Fatal(bad)
+		}
+	}
+}

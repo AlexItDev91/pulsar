@@ -49,10 +49,22 @@ func TestDashboard(t *testing.T) {
 	}
 	typeKey('P')
 	for _, width := range []int{60, 80, 120} {
-		for _, label := range []string{"PPID", "Parent", "Process CPU", "RSS", "idle-task", "K Peak"} {
+		for _, label := range []string{"PPID", "Parent", "Process CPU", "RAM", "idle-task", "K Peak"} {
 			expect(width, 16, label)
 		}
 	}
+	typeKey(' ')
+	next := DemoFrame(0, 2)
+	next.Live = next.Live[:1]
+	d.Accept(next)
+	expect(80, 24, "idle-task")
+	typeKey(' ')
+	if strings.Contains(show(80, 24), "idle-task") {
+		t.Fatal("stale live list after resume")
+	}
+	d.Accept(DemoFrame(0, 3))
+	typeKey('m')
+	expect(80, 24, "Sort (RAM)")
 	typeKey('k')
 	expect(60, 16, "Host CPU")
 	expect(60, 16, "Top Process")

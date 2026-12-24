@@ -8,7 +8,7 @@ Run `pulsar install-command` on a verified release client. Paste the output into
 
 The source client also supports [automatic viewing key loading](docs/access.md#automatic-key-loading-in-the-source-client) after login on macOS, Windows and Linux. This feature is newer than alpha.1.
 
-Source builds also show [top processes and recent CPU peaks](docs/monitoring.md#process-rankings-source-builds-after-alpha1) with a matching Linux collector. Press **P** for rankings, **K** for peak CPU, **Left/Right** to browse samples and **L** for live data. **S** opens the server list without disconnecting. Press **Esc** to return.
+Source builds also show [top processes and recent CPU peaks](docs/monitoring.md#process-rankings-source-builds-after-alpha1) with a matching Linux collector. Press **P** for the live process list, **M** to sort by memory or CPU, **K** for peak CPU, **Left/Right** to browse samples and **L** for live data. **S** opens the server list without disconnecting. Press **Esc** to return.
 
 ## Try it locally
 

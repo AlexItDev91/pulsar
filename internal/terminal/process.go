@@ -12,15 +12,18 @@ import (
 type processView struct {
 	samples  p.ProcessHistory
 	open     bool
+	list     liveList
 	selected time.Time
 }
 
 func (v *processView) accept(f p.Frame) {
 	if f.Processes == nil {
 		v.samples = nil
+		v.list = liveList{}
 		v.selected = time.Time{}
 		return
 	}
+	v.list.rows = f.Live
 	for _, sample := range f.Recent {
 		v.samples.Add(sample)
 	}
@@ -41,13 +44,16 @@ func (v *processView) index() int {
 	return len(v.samples) - 1
 }
 
+func (v processView) listing() bool {
+	return v.selected.IsZero() && (len(v.list.rows) > 0 || v.list.frozen != nil)
+}
+
 func (v *processView) key(key tcell.Key, ch string) {
 	switch ch {
-	case "p", "b":
-		v.open = false
-		v.selected = time.Time{}
-		return
-	case "l":
+	case "p", "b", "l":
+		v.open = ch == "l"
+		v.list.frozen = nil
+		v.list.offset = 0
 		v.selected = time.Time{}
 		return
 	}
@@ -55,6 +61,9 @@ func (v *processView) key(key tcell.Key, ch string) {
 		return
 	}
 	i := v.index()
+	if v.listing() && v.list.key(key, ch, v.samples[i]) {
+		return
+	}
 	switch {
 	case ch == "k":
 		best := -1.0
@@ -87,6 +96,7 @@ func (v *processView) key(key tcell.Key, ch string) {
 	default:
 		return
 	}
+	v.list.frozen = nil
 	if i >= len(v.samples) {
 		v.selected = time.Time{}
 		return
@@ -100,7 +110,7 @@ func (c canvas) processTables(x, y int, s p.ProcessSample) {
 		left := x + i*w
 		col, title := int32(cyan), "CPU"
 		if i == 1 {
-			col, title = violet, "RSS"
+			col, title = violet, "RAM"
 		}
 		c.put(left, y, col, "TOP "+title)
 		c.put(left+w-17, y, muted, "PID")
@@ -147,7 +157,11 @@ func (v processView) peaks(limit int) []p.ProcessSample {
 	return peaks
 }
 
-func (v processView) draw(c canvas, y int) {
+func (v *processView) draw(c canvas, y int) {
+	if v.listing() {
+		v.list.draw(c, y, v.samples[v.index()])
+		return
+	}
 	c.put(2, c.h-1, muted, "LEFT/RIGHT Time  K Peak  L Live  B Back  Q Quit")
 	if len(v.samples) == 0 {
 		c.put(2, y, amber, "Process data unavailable from this collector")
@@ -163,16 +177,18 @@ func (v processView) draw(c canvas, y int) {
 	y += 7
 	c.rule(y)
 	y++
-	if y >= c.h-2 {
+	if y >= c.h-3 {
 		return
 	}
 	c.put(2, y, violet, fmt.Sprintf("CPU PEAKS / 5 min   UTC    %d samples", len(v.samples)))
 	y++
+	c.put(2, y, muted, "UTC       Host CPU  Top Process          PID  Proc CPU")
+	y++
 	for _, peak := range v.peaks(c.h - y - 1) {
-		line := fmt.Sprintf("%s  %6.1f%%", peak.At.UTC().Format("15:04:05"), peak.HostCPU.N)
+		line := fmt.Sprintf("%s   %6.1f%%", peak.At.UTC().Format("15:04:05"), peak.HostCPU.N)
 		if len(peak.CPU) > 0 {
 			r := peak.CPU[0]
-			line += fmt.Sprintf("  %-16.16s %7d  %5.1f%%", r.Name, r.PID, r.CPU.N)
+			line += fmt.Sprintf("  %-16.16s %7d    %5.1f%%", r.Name, r.PID, r.CPU.N)
 		}
 		col := int32(white)
 		if peak.At.Equal(s.At) {

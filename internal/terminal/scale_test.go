@@ -112,7 +112,7 @@ func TestContainerAndProjectCoreScale(t *testing.T) {
 	for _, all := range []bool{false, true} {
 		d.all = all
 		d.Draw(s, f.At)
-		for pos, want := range map[[2]int]rune{{88, 7}: '▂', {88, 8}: '▄', {56, 14}: '▄', {57, 14}: '↑'} {
+		for pos, want := range map[[2]int]rune{{56, 7}: '▂', {56, 8}: '▄', {56, 14}: '▄', {57, 14}: '↑'} {
 			if got, _, _, _ := s.GetContent(pos[0], pos[1]); got != want {
 				t.Errorf("all=%t %v = %q want %q", all, pos, got, want)
 			}
