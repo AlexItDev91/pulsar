@@ -3,6 +3,7 @@ package observe
 import (
 	"fmt"
 	p "github.com/AlexItDev91/pulsar/internal/protocol"
+	"github.com/AlexItDev91/pulsar/internal/stream"
 	"testing"
 )
 
@@ -104,5 +105,27 @@ func TestOnlyCollectorIdentifiesItself(t *testing.T) {
 	second, live := tracker.rank(list, 200, 150)
 	if len(second.CPU) != 1 || second.CPU[0] != live[1] || live[1].Name != p.CollectorName || live[1].CPU.N != 1 || live[1].RSS != 100 {
 		t.Fatal(second)
+	}
+}
+
+func TestEmptyProcessNameInSnapshot(t *testing.T) {
+	const fields = " S 1 2 3 4 5 6 7 8 9 10 21 9 0 0 0 0 1 0 123 8888 7"
+	for _, tc := range []struct{ comm, want string }{{"worker", "worker"}, {"", "unnamed"}} {
+		stat, ok := parseProcess("123 ("+tc.comm+")"+fields, 4096)
+		if !ok {
+			t.Fatalf("dropped valid process with comm %q", tc.comm)
+		}
+		var tracker Processes
+		sample, live := tracker.rank([]processStat{stat}, 1000, 200)
+		f := p.New("node", "boot", 1)
+		sample.At = f.At
+		f.Processes = &sample
+		f.Live = live
+		if _, err := stream.Encode(f); err != nil {
+			t.Fatalf("comm %q: %v", tc.comm, err)
+		}
+		if len(live) != 1 || live[0].PID != 123 || live[0].Name != tc.want {
+			t.Fatal(live)
+		}
 	}
 }
