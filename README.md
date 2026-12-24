@@ -27,9 +27,13 @@ These screenshots show the current source build with fictional server profiles a
 
 ![Pulsar dashboard showing LIVE CRITICAL with red CPU and disk gauges, an amber RAM gauge and color-coded history](docs/screenshots/critical.png)
 
-**Docker containers** — with Docker monitoring enabled, press **A** to see all containers across Compose projects. Each row shows the container state, CPU usage, memory and the last 30 CPU samples. Here, one scheduler is stopped while the host remains healthy. Press **Enter** for container details.
+**Docker containers** — with Docker monitoring enabled, press **A** to see all containers across Compose projects. Each row shows the container state, CPU usage, memory and the last 30 CPU samples. Here, one scheduler is stopped while the host remains healthy.
 
 ![Pulsar dashboard with seven running Docker containers and one stopped scheduler, CPU trends and memory usage](docs/screenshots/docker.png)
+
+**Container details** — select a container and press **Enter** to inspect its CPU history, memory usage and limit, disk read and write rates, and incoming and outgoing network traffic. Here, `atlas-api-1` uses 586 MiB of its 1 GiB limit. Press **B** to return to the list.
+
+![Pulsar detail view for atlas-api-1 with a CPU graph, memory usage and limit, disk I/O and network rates](docs/screenshots/container.png)
 
 **Process monitor** — press **P** to browse processes and their parents. The default order is alphabetical, with equal names ordered by PID. Press **M** to cycle through CPU, RAM and name. The active sort header is gold.
 
