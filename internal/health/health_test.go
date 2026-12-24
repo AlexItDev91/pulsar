@@ -127,3 +127,38 @@ func TestPressure(t *testing.T) {
 		}
 	}
 }
+
+func TestDeliveryFailures(t *testing.T) {
+	bot := Telegram{Token: "123:secret", Chat: "-10012345"}
+	for _, tc := range []struct {
+		status int
+		body   string
+		delay  time.Duration
+	}{
+		{429, `{"ok":false,"parameters":{"retry_after":90}}`, 90 * time.Second},
+		{403, `{"ok":false,"description":"123:secret"}`, 0},
+		{200, `{"ok":false}`, 0},
+		{502, "<html>", 0},
+	} {
+		client := bot.client()
+		client.Transport = transport(func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(tc.body))}, nil
+		})
+		err := bot.send(context.Background(), client, "test")
+		if err == nil || strings.Contains(err.Error(), bot.Token) {
+			t.Fatal("unexpected success or disclosure")
+		}
+		var wait RetryAfter
+		errors.As(err, &wait)
+		if time.Duration(wait) != tc.delay {
+			t.Fatal("incorrect retry delay")
+		}
+	}
+}
+func TestInvalidDestinations(t *testing.T) {
+	for _, bot := range []Telegram{{"123:secret", ""}, {"123:secret", "@name\n"}, {"123:secret/other", "-10012345"}, {"", "@demo_channel"}} {
+		if bot.Valid() {
+			t.Fatal("accepted invalid Telegram settings")
+		}
+	}
+}
