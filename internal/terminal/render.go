@@ -17,6 +17,7 @@ const (
 	muted  = 0x87a5c8
 	green  = 0x5de5a0
 	amber  = 0xffbd69
+	red    = 0xff606b
 	base   = 0x0b101b
 )
 
@@ -70,7 +71,11 @@ func (c canvas) graph(x, y int, col int32, data series) {
 	if data.percent {
 		for i, m := range data.samples {
 			if m.State == p.OK {
-				c.put(x+i, y, col, percentGlyph(m.N, c.ascii))
+				color := col
+				if data.hostPercent {
+					color = level(m, loadWarning).color(col)
+				}
+				c.put(x+i, y, color, percentGlyph(m.N, c.ascii))
 			}
 		}
 		return
@@ -123,8 +128,18 @@ func number(v p.Metric, scale float64, unit string) string {
 	}
 	return "--"
 }
-func (c canvas) gauge(y int, label string, n, limit p.Metric, col int32) {
-	c.put(2, y, white, label)
+
+type hostGauge struct {
+	label       string
+	used, limit p.Metric
+	normal      int32
+	severity    severity
+}
+
+func (c canvas) gauge(y int, g hostGauge) {
+	label, n, limit := g.label, g.used, g.limit
+	col := g.severity.color(g.normal)
+	c.put(2, y, g.severity.color(white), label)
 	desc := number(n, 1, "%")
 	if label != "CPU" {
 		desc = number(n, gib, " GiB") + " / " + number(limit, gib, " GiB")
@@ -224,6 +239,15 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	} else {
 		c.put(margin, 0, cyan, compactLogo)
 	}
+	badge := ""
+	badgeColor := int32(green)
+	if state == "LIVE" && d.frame.Seq != 0 {
+		badge = "  " + d.status.overall.label()
+		badgeColor = d.status.overall.color(green)
+		if d.status.overall == unknown {
+			badgeColor = muted
+		}
+	}
 	if d.Demo {
 		state = "DEMO  " + state
 	}
@@ -233,15 +257,20 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		start := max(0, min(y+2, h-2-2*(1+min(len(d.frame.Live), p.OverviewLimit))))
 		c.rankings(side+1, start, h-2-start, d)
 	}
+	drawState := func(x, row int) {
+		c.put(x, row, amber, state)
+		c.put(x+len(state), row, badgeColor, badge)
+	}
+	statusWidth := len(state) + len(badge)
 	profile := d.Profile.label()
 	if y > 1 && profile != "" {
 		y++ // Leave one empty line below the full logo.
-		end := side - margin - len(state)
+		end := side - margin - statusWidth
 		c.put(margin, y, amber, fitLabel(profile, end-2*margin, c.ascii))
-		c.put(end, y, amber, state)
+		drawState(end, y)
 		y++
 	} else {
-		right := side - margin - len(state)
+		right := side - margin - statusWidth
 		if profile != "" {
 			label := fitLabel(profile, right-len(compactLogo)-2*margin-2, c.ascii)
 			c.put(right-2-utf8.RuneCountInString(label), 0, amber, label)
@@ -249,8 +278,9 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		statusRow := 0
 		if y > 1 && right < 2*margin+utf8.RuneCountInString(logo[0]) {
 			statusRow = y
+			y++
 		}
-		c.put(right, statusRow, amber, state)
+		drawState(right, statusRow)
 	}
 	if active.picking {
 		active.drawServers(c, y)
@@ -295,9 +325,9 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	m := d.frame.Host
 	inline := d.frame.Docker != p.Disabled || h-y < 15 || side == w && len(d.frame.Live) > 0
 	if m.CPU.State != p.Unsupported {
-		c.gauge(y, "CPU", m.CPU, p.Value(100), cyan)
-		c.gauge(y+1, "RAM", m.Memory, m.Capacity, violet)
-		c.gauge(y+2, "DISK", m.Disk, m.DiskTotal, muted)
+		c.gauge(y, hostGauge{"CPU", m.CPU, p.Value(100), cyan, d.status.cpu})
+		c.gauge(y+1, hostGauge{"RAM", m.Memory, m.Capacity, violet, d.status.ram})
+		c.gauge(y+2, hostGauge{"DISK", m.Disk, m.DiskTotal, muted, d.status.disk})
 		if side >= 66 && inline {
 			x := max(56, side-32)
 			c.trend(x, y, cyan, d.history["CPU"], side)
@@ -438,7 +468,18 @@ func (d *Dashboard) drawDetail(c canvas, y int) {
 		if i%2 == 1 {
 			col = violet
 		}
-		c.put(2, y, col, fmt.Sprintf("%-10s %s", r.name, number(r.value, r.scale, r.unit)))
+		valueColor := col
+		if d.detail == "@host" {
+			switch r.name {
+			case "CPU":
+				valueColor = d.status.cpu.color(col)
+			case "RAM":
+				valueColor = d.status.ram.color(col)
+			case "DISK":
+				valueColor = d.status.disk.color(col)
+			}
+		}
+		c.put(2, y, valueColor, fmt.Sprintf("%-10s %s", r.name, number(r.value, r.scale, r.unit)))
 		k := strings.TrimPrefix(r.name, "NET ")
 		if d.detail != "@host" {
 			if i == 0 {

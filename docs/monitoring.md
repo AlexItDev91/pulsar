@@ -9,7 +9,7 @@ Proposed layout for a Unicode terminal. All readings are fictional.
  ██       ██   ██  ██            ██  ██   ██  ██  ▜█▙
  ██       ▝█████▘  ███████  ▐█████▘  ██   ██  ██   ██
 
- eu-main      uptime 2d 04h        ● LIVE      2.5s
+ eu-main / 192.0.2.10               LIVE  HEALTHY
  CPU   ━━━━━┄┄┄┄┄┄┄  42%       ▂▂▁▂▅▆▄▃▂▃▃▅▇▅▃
  RAM   ━━━━━━━┄┄┄┄┄  58%       ▃▃▃▄▄▄▄▄▄▅▅▅▄▄▄
  DISK  ━━━┄┄┄┄┄┄┄┄┄  25%       120 GiB free
@@ -22,6 +22,20 @@ Proposed layout for a Unicode terminal. All readings are fictional.
 ```
 
 Use a large turquoise-to-purple wordmark on wide screens and a compact title in smaller windows. Keep text and status symbols legible without color.
+
+## Live host status
+
+The client colors host labels, gauge bars and readings immediately. Each CPU and RAM graph sample keeps its own color. The header summarizes the highest sustained CPU level or current RAM or disk level, including while browsing the live process list.
+
+| Host metric | Amber from | Red from | Header timing |
+|---|---:|---:|---|
+| CPU | 80% | 95% | WARNING after 30 continuous seconds at or above 80%. CRITICAL after two continuous minutes at or above 95%. |
+| RAM used | 80% | 95% | Immediate |
+| Root disk used | 85% | 95% | Immediate |
+
+A brief CPU spike can turn the gauge red while the header stays green. The client starts timing at the first qualifying snapshot. A drop below a threshold resets that timer. Missing CPU readings, sequence gaps, a changed collector, non-increasing timestamps or more than 10 seconds between frames reset both timers. Repainting the screen cannot advance them.
+
+HEALTHY means the three metrics are available and no header threshold has been met. UNKNOWN indicates incomplete data unless another reading already warrants WARNING or CRITICAL. Paused, historical and stale views omit the live badge. The status uses host data only. It adds no polling and does not change [Telegram alert rules](health.md).
 
 ## Process rankings (source builds after alpha.1)
 

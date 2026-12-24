@@ -27,8 +27,12 @@ func TestProfileHeaderResizesWithTerminal(t *testing.T) {
 				cell, style, _ := s.Get(x, y)
 				if !d.ASCII && y == len(logo)+1 && cell != " " {
 					fg, _, _ := style.Decompose()
-					if fg != tcell.NewHexColor(amber) {
-						t.Fatalf("expected gold at column %d, got %v", x, fg)
+					want := int32(amber)
+					if strings.Contains(line.String(), "LIVE  ") {
+						want = green
+					}
+					if fg != tcell.NewHexColor(want) {
+						t.Fatalf("expected %x at column %d, got %v", want, x, fg)
 					}
 				}
 				line.WriteString(cell)
@@ -48,7 +52,7 @@ func TestProfileHeaderResizesWithTerminal(t *testing.T) {
 	}
 	for _, w := range []int{120, 80, 83} {
 		header := draw(w, f.At)
-		if !strings.Contains(header, "web-01 / 192.0.2.10") || !strings.Contains(header, "LIVE") {
+		if !strings.Contains(header, "web-01 / 192.0.2.10") || !strings.Contains(header, "LIVE  HEALTHY") {
 			t.Errorf("width %d: %s", w, header)
 		}
 	}

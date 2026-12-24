@@ -15,8 +15,9 @@ const (
 )
 
 type series struct {
-	samples []p.Metric
-	percent bool
+	samples     []p.Metric
+	percent     bool
+	hostPercent bool
 }
 
 func utilization(used, capacity p.Metric) p.Metric {
@@ -41,6 +42,7 @@ type Dashboard struct {
 	Demo, ASCII, Mono         bool
 	Server                    int
 	frame                     p.Frame
+	status                    hostStatus
 	processes                 processView
 	paused                    *Dashboard
 	history                   map[string]series
@@ -146,6 +148,7 @@ func (d *Dashboard) Accept(f p.Frame) {
 		gap = f.Seq - d.frame.Seq - 1
 		d.gaps += gap
 	}
+	d.status.accept(d.frame, f)
 	d.processes.accept(f)
 	f.Recent = nil
 	d.frame = f
@@ -156,7 +159,7 @@ func (d *Dashboard) Accept(f p.Frame) {
 			a = append(a, p.Metric{})
 		}
 		a = append(a, v)
-		next[id] = series{samples: a[max(0, len(a)-historySize):], percent: percent}
+		next[id] = series{samples: a[max(0, len(a)-historySize):], percent: percent, hostPercent: id == "CPU" || id == "RAM"}
 	}
 	for _, v := range f.Items {
 		save("c:"+v.ID, v.Metrics.CPU, true)

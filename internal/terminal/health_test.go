@@ -156,3 +156,59 @@ func TestCPUDurationRequiresContinuousFrames(t *testing.T) {
 		})
 	}
 }
+
+func TestLiveStatusAcrossLayouts(t *testing.T) {
+	s := healthScreen(t)
+	d := Dashboard{Profile: ServerProfile{ID: "test", Node: "my-server", Address: "192.0.2.10"}}
+	f := DemoFrame(0, 1)
+	f.Host.Disk = p.Value(95)
+	f.Host.DiskTotal = p.Value(100)
+	d.Accept(f)
+	for _, width := range []int{60, 80, 104, 120} {
+		s.SetSize(width, 24)
+		d.Draw(s, f.At)
+		y := 0
+		if width >= 80 {
+			y = len(logo) + 1
+		}
+		line := screenLine(s, y)
+		x := strings.Index(line, "CRITICAL")
+		if x < 0 || !strings.Contains(line, "192.0.2.10") || !strings.Contains(line, "LIVE  CRITICAL") {
+			t.Fatalf("width %d: %s", width, line)
+		}
+		_, style, _ := s.Get(x, y)
+		fg, _, _ := style.Decompose()
+		if fg != tcell.NewHexColor(red) {
+			t.Errorf("critical color %v", fg)
+		}
+	}
+	d.Key(tcell.NewEventKey(tcell.KeyRune, ' ', 0))
+	d.Draw(s, f.At)
+	if line := screenLine(s, len(logo)+1); !strings.Contains(line, "PAUSED") || strings.Contains(line, "CRITICAL") {
+		t.Fatal(line)
+	}
+}
+
+func TestCPUWarningDoesNotCountTowardCritical(t *testing.T) {
+	var d Dashboard
+	f := DemoFrame(0, 1)
+	for sec := 0; sec <= 155; sec += 5 {
+		f.Host.CPU = p.Value(80)
+		if sec >= 35 {
+			f.Host.CPU = p.Value(95)
+		}
+		d.Accept(f)
+		want := healthy
+		if sec >= 30 {
+			want = warning
+		}
+		if sec == 155 {
+			want = critical
+		}
+		if d.status.overall != want {
+			t.Fatalf("second %d: got %s want %s", sec, d.status.overall.label(), want.label())
+		}
+		f.Seq++
+		f.At = f.At.Add(5 * time.Second)
+	}
+}
