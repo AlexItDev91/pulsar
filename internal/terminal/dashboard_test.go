@@ -53,7 +53,11 @@ func TestDashboard(t *testing.T) {
 			expect(width, 16, label)
 		}
 	}
+	if strings.Contains(show(60, 16), "L Live") {
+		t.Fatal("live list advertises an unnecessary live shortcut")
+	}
 	typeKey(' ')
+	expect(60, 16, "SPACE Resume")
 	next := DemoFrame(0, 2)
 	next.Live = next.Live[:1]
 	d.Accept(next)
@@ -76,6 +80,8 @@ func TestDashboard(t *testing.T) {
 	expect(80, 24, "M Sort (Name)")
 	typeKey('k')
 	expect(60, 16, "Host CPU")
+	expect(60, 16, "L Back to Live")
+	expect(60, 16, "Q Quit")
 	expect(60, 16, "Top Process")
 	expect(60, 16, "Proc CPU")
 	typeKey('l')

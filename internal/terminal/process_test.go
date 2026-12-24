@@ -262,3 +262,35 @@ func TestLiveListKeepsNameAndPIDOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestProcessSortHeaderColors(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	s.SetSize(120, 24)
+	c := canvas{Screen: s, w: 120, h: 24}
+	check := func(x, y int, gold bool) {
+		t.Helper()
+		char, style, _ := s.Get(x, y)
+		fg, _, _ := style.Decompose()
+		if char == " " || (fg == tcell.NewHexColor(amber)) != gold {
+			t.Errorf("cell %d,%d %q expected gold=%t", x, y, char, gold)
+		}
+	}
+	f := DemoFrame(0, 1)
+	list := liveList{rows: f.Live}
+	for i := 0; i < 3; i++ {
+		list.draw(c, 0, *f.Processes)
+		check(1, 1, i == 0)
+		check(83, 1, i == 1)
+		check(102, 1, i == 2)
+		list.key(tcell.KeyRune, "m", *f.Processes)
+	}
+	for i, title := range []string{"TOP CPU", "TOP RAM"} {
+		c.rankTable(1, 0, ranking{title: title})
+		check(103, 0, i == 0)
+		check(115, 0, i == 1)
+	}
+}
