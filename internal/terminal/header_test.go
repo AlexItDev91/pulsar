@@ -21,7 +21,7 @@ func TestProfileHeaderResizesWithTerminal(t *testing.T) {
 		s.SetSize(width, 24)
 		d.Draw(s, now)
 		var out strings.Builder
-		for y := 0; y <= len(logo); y++ {
+		for y := 0; y <= len(logo)+1; y++ {
 			var line strings.Builder
 			for x := 0; x < width; x++ {
 				r, _, _, _ := s.GetContent(x, y)
@@ -29,6 +29,12 @@ func TestProfileHeaderResizesWithTerminal(t *testing.T) {
 			}
 			if !d.ASCII && y < len(logo) && !strings.HasPrefix(line.String(), "  "+logo[y]) {
 				t.Errorf("logo overwritten on row %d", y)
+			}
+			if !d.ASCII && y == len(logo) && strings.TrimSpace(line.String()) != "" {
+				t.Fatal("missing space below logo")
+			}
+			if !d.ASCII && y == len(logo)+1 && width >= 80 && len(d.Profile.Node) < 20 && !strings.Contains(line.String(), "╱") {
+				t.Fatal("missing pulse after address")
 			}
 			out.WriteString(line.String() + "\n")
 		}
@@ -44,7 +50,7 @@ func TestProfileHeaderResizesWithTerminal(t *testing.T) {
 	if h := draw(80, f.At.Add(time.Minute)); !strings.Contains(h, d.Profile.label()+"  ") || !strings.Contains(h, "STALE") {
 		t.Error(h)
 	}
-	if h := draw(120, f.At); !strings.Contains(h, d.Profile.label()+"  LIVE") {
+	if h := draw(120, f.At); !strings.Contains(h, d.Profile.label()) || !strings.Contains(h, "LIVE") {
 		t.Error(h)
 	}
 	d.ASCII = true

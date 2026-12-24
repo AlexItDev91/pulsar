@@ -162,7 +162,7 @@ func TestFrozenProcessNavigation(t *testing.T) {
 	}
 }
 
-func TestCollectorVisibleOutsideRankings(t *testing.T) {
+func TestCollectorOnlyInProcessRows(t *testing.T) {
 	screen := tcell.NewSimulationScreen("UTF-8")
 	if err := screen.Init(); err != nil {
 		t.Fatal(err)
@@ -171,6 +171,9 @@ func TestCollectorVisibleOutsideRankings(t *testing.T) {
 	f := DemoFrame(0, 1)
 	f.Docker = p.Disabled
 	f.Items = nil
+	for i := 1; i <= 11; i++ {
+		f.Live = append(f.Live, p.Process{PID: 100 + i, Name: "worker", CPU: p.Value(2), RSS: 20 * mib})
+	}
 	var d Dashboard
 	d.Accept(f)
 	for _, width := range []int{60, 104, 120} {
@@ -183,9 +186,21 @@ func TestCollectorVisibleOutsideRankings(t *testing.T) {
 			for _, c := range cells {
 				out.WriteString(string(c.Runes))
 			}
-			if !strings.Contains(out.String(), "pulsar-collector  PID 704  CPU 0.0%  RAM 9.0 MiB") {
-				t.Fatalf("missing collector at %d after %c", width, key)
+			if strings.Contains(out.String(), "pulsar-collector  PID") || key != 'p' && strings.Contains(out.String(), p.CollectorName) {
+				t.Fatalf("collector pinned at %d after %c", width, key)
 			}
 		}
+	}
+
+	d.Key(tcell.NewEventKey(tcell.KeyRune, 'p', 0))
+	d.Key(tcell.NewEventKey(tcell.KeyDown, 0, 0))
+	d.Draw(screen, f.At)
+	cells, _, _ := screen.GetContents()
+	var out strings.Builder
+	for _, c := range cells {
+		out.WriteString(string(c.Runes))
+	}
+	if strings.Count(out.String(), p.CollectorName) != 1 {
+		t.Fatal("missing or duplicate collector row")
 	}
 }
