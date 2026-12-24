@@ -166,7 +166,11 @@ func (v *processView) draw(c canvas, y int) {
 		v.list.draw(c, y, v.samples[v.index()])
 		return
 	}
-	c.put(2, c.h-1, muted, "LEFT/RIGHT Time  K Peak  L Live  B Back  Q Quit")
+	help := "LEFT/RIGHT Time  K Peak  B Back  Q Quit"
+	if !v.selected.IsZero() {
+		help = "LEFT/RIGHT Time  K Peak  L Back to Live  B Back  Q Quit"
+	}
+	c.put(2, c.h-1, muted, help)
 	if len(v.samples) == 0 {
 		c.put(2, y, amber, "Process data unavailable from this collector")
 		return

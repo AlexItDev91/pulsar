@@ -23,6 +23,16 @@ const (
 	orderRAM
 )
 
+func (order processOrder) headerColor(column processOrder) int32 {
+	if order == column {
+		return amber
+	}
+	if column == orderRAM {
+		return violet
+	}
+	return cyan
+}
+
 type liveList struct {
 	order  processOrder
 	rows   []p.Process
@@ -87,11 +97,11 @@ func (l *liveList) draw(c canvas, y int, s p.ProcessSample) {
 	}
 	width := min(32, (c.w-42)/2)
 	x := 1 + width + 1
-	c.put(1, y+1, cyan, "Process")
+	c.put(1, y+1, l.order.headerColor(orderName), "Process")
 	c.put(x, y+1, muted, "    PID    PPID Parent")
 	cpu := x + 16 + width + 1
-	c.put(cpu, y+1, cyan, "Process CPU")
-	c.put(cpu+12, y+1, violet, "       RAM")
+	c.put(cpu, y+1, l.order.headerColor(orderCPU), "Process CPU")
+	c.put(cpu+12, y+1, l.order.headerColor(orderRAM), "       RAM")
 	for i, r := range rows[l.offset : l.offset+count] {
 		line := y + i + 2
 		parent := parents[r.PPID]
@@ -109,5 +119,5 @@ func (l *liveList) draw(c canvas, y int, s p.ProcessSample) {
 		action = "Resume"
 	}
 	c.put(1, c.h-2, muted, "UP/DOWN Scroll  M Sort ("+label+")  SPACE "+action)
-	c.put(1, c.h-1, muted, "LEFT/RIGHT Time  K Peak  L Live  B Back  Q Quit")
+	c.put(1, c.h-1, muted, "LEFT/RIGHT Time  K Peak  B Back  Q Quit")
 }

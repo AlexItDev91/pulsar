@@ -42,8 +42,10 @@ type ranking struct {
 func (c canvas) rankTable(x, y int, table ranking) {
 	pid := c.w - 29
 	col := int32(cyan)
+	order := orderCPU
 	if table.title == "TOP RAM" {
 		col = violet
+		order = orderRAM
 	}
 	title := table.title
 	if table.pages > 0 {
@@ -51,8 +53,8 @@ func (c canvas) rankTable(x, y int, table ranking) {
 	}
 	c.put(x, y, col, title)
 	c.put(pid, y, muted, "    PID")
-	c.put(pid+9, y, cyan, "   CPU")
-	c.put(pid+17, y, violet, "       RAM")
+	c.put(pid+9, y, order.headerColor(orderCPU), "   CPU")
+	c.put(pid+17, y, order.headerColor(orderRAM), "       RAM")
 	for i, r := range table.rows {
 		line := y + 1 + i
 		c.put(x, line, white, fmt.Sprintf("%.*s", pid-x-1, r.Name))
