@@ -225,11 +225,16 @@ func install(node string, docker bool) error {
 			return e
 		}
 	}
+	if info, err := os.Lstat(unitPath); err == nil && !info.Mode().IsRegular() {
+		return errors.New("expected a regular collector unit file")
+	} else if err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	old, e := os.ReadFile(unitPath)
 	if e != nil && !os.IsNotExist(e) {
 		return e
 	}
-	if len(old) > 0 {
+	if e == nil {
 		if !strings.HasPrefix(string(old), "[Unit]\nDescription=Pulsar metrics collector\n") {
 			return errors.New("unmanaged unit")
 		}
@@ -238,7 +243,10 @@ func install(node string, docker bool) error {
 			return errors.New("installed options differ. Repeat the original --name and --docker settings")
 		}
 	}
-	current, _ := os.Readlink(root + "/current")
+	current, err := os.Readlink(root + "/current")
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	if current == "releases/"+version && len(old) > 0 && healthy(node, docker) == nil && exec.Command("systemctl", "is-enabled", "--quiet", service).Run() == nil {
 		fmt.Println("Already running", version, node)
 		return nil
@@ -293,5 +301,32 @@ func healthy(node string, docker bool) error {
 }
 
 func rollbackFirstUnit(path string, created os.FileInfo, desired string) error {
-	return command("systemctl", "stop", service)
+	check := func() error {
+		info, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() || !os.SameFile(created, info) || info.Mode() != created.Mode() || !info.ModTime().Equal(created.ModTime()) {
+			return errors.New("collector unit changed during installation")
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if string(data) != desired {
+			return errors.New("collector unit contents changed during installation")
+		}
+		return nil
+	}
+	if err := check(); err != nil {
+		return err
+	}
+	stopErr := command("systemctl", "stop", service)
+	if err := check(); err != nil {
+		return errors.Join(stopErr, err)
+	}
+	if err := os.Remove(path); err != nil {
+		return errors.Join(stopErr, err)
+	}
+	return errors.Join(stopErr, command("systemctl", "daemon-reload"))
 }
