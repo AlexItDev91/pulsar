@@ -114,19 +114,27 @@ func authorize() error {
 	if e = command("usermod", "--shell", "/bin/sh", viewer); e != nil {
 		return e
 	}
-	old, e := os.ReadFile(keys)
+	if e = addViewingKey(keys, key); e != nil {
+		return e
+	}
+	fmt.Println("Read-only viewing key authorized.")
+	return nil
+}
+
+func addViewingKey(path, key string) error {
+	old, e := os.ReadFile(path)
 	if e != nil && !os.IsNotExist(e) {
 		return e
 	}
 	entry := "restrict,command=\"/opt/pulsar/current/exporter\" " + key + "\n"
 	if !bytes.Contains(old, []byte(entry)) {
-		if e = write(keys, append(old, entry...), 0644); e != nil {
+		if e = write(path, append(old, entry...), 0644); e != nil {
 			return e
 		}
 	}
-	fmt.Println("Read-only viewing key authorized.")
 	return nil
 }
+
 func setupSSH(original []byte, unit string, mode os.FileMode) error {
 	tmp, e := os.CreateTemp("/etc/ssh", ".pulsar-policy-")
 	if e != nil {
