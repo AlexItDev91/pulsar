@@ -14,12 +14,6 @@ LockPersonality=yes
 TasksMax=256
 `
 
-const (
-	root     = "/opt/pulsar"
-	service  = "pulsar-collector.service"
-	unitPath = "/etc/systemd/system/" + service
-)
-
 var nodeID = regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$")
 
 func unit(name string, docker bool) (string, error) {
@@ -58,27 +52,6 @@ UMask=0077
 [Install]
 WantedBy=multi-user.target
 `, group, name, opt), nil
-}
-
-func write(path string, data []byte, mode os.FileMode) error {
-	f, e := os.CreateTemp(filepath.Dir(path), ".pulsar-")
-	if e != nil {
-		return e
-	}
-	defer os.Remove(f.Name())
-	if _, e = f.Write(data); e == nil {
-		e = f.Chmod(mode)
-	}
-	if e == nil {
-		e = f.Sync()
-	}
-	if closeErr := f.Close(); e == nil {
-		e = closeErr
-	}
-	if e != nil {
-		return e
-	}
-	return os.Rename(f.Name(), path)
 }
 
 func activate(dir, version string, start func() error) error {
