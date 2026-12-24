@@ -1,0 +1,306 @@
+package terminal
+
+import (
+	"fmt"
+	p "github.com/AlexItDev91/pulsar/internal/protocol"
+	"github.com/gdamore/tcell/v2"
+	"math"
+	"strings"
+	"time"
+)
+
+const (
+	cyan   = 0x5dfaec
+	violet = 0xc088ff
+	white  = 0xe6edf8
+	muted  = 0x87a5c8
+	green  = 0x5de5a0
+	amber  = 0xffbd69
+	base   = 0x0b101b
+)
+
+var logo = []string{
+	"██████▖  ██   ██  ██       ▟█████▌   ▟███▙   ██████▖",
+	"██   ██  ██   ██  ██       ██       ██   ██  ██   ██",
+	"██████▘  ██   ██  ██       ▝█████▖  ███████  ██████▘",
+	"██       ██   ██  ██            ██  ██   ██  ██  ▜█▙",
+	"██       ▝█████▘  ███████  ▐█████▘  ██   ██  ██   ██",
+}
+
+type canvas struct {
+	tcell.Screen
+	w, h        int
+	mono, ascii bool
+}
+
+func (c canvas) put(x, y int, color int32, s string) {
+	style := tcell.StyleDefault
+	if !c.mono {
+		style = style.Foreground(tcell.NewHexColor(color)).Background(tcell.NewHexColor(base))
+	}
+	for _, r := range s {
+		if x >= c.w {
+			return
+		}
+		if x >= 0 && y >= 0 && y < c.h {
+			c.SetContent(x, y, r, nil, style)
+		}
+		x++
+	}
+}
+func (c canvas) rule(y int) {
+	ch := "─"
+	if c.ascii {
+		ch = "-"
+	}
+	c.put(0, y, 0x35485f, strings.Repeat(ch, c.w))
+}
+func (c canvas) graph(x, y int, col int32, series []p.Metric) {
+	glyph := []rune("▁▂▃▄▅▆▇█")
+	if c.ascii {
+		glyph = []rune("._-=+*#@")
+	}
+	peak := 1.0
+	for _, m := range series {
+		peak = max(peak, m.N)
+	}
+	for i, m := range series {
+		if m.State == p.OK {
+			c.put(x+i, y, col, string(glyph[int(math.Round(7*m.N/peak))]))
+		}
+	}
+}
+func number(v p.Metric, scale float64, unit string) string {
+	switch v.State {
+	case p.Unsupported:
+		return "N/A"
+	case p.Disabled:
+		return "off"
+	case p.OK:
+		return fmt.Sprintf("%.1f%s", v.N/scale, unit)
+	}
+	return "--"
+}
+func (c canvas) gauge(y int, label string, n, limit p.Metric, col int32) {
+	c.put(2, y, white, label)
+	desc := number(n, 1, "%")
+	if label != "CPU" {
+		desc = number(n, gib, " GiB") + " / " + number(limit, gib, " GiB")
+	}
+	if n.State == p.OK && limit.State == p.OK && limit.N > 0 {
+		ratio := min(1.0, n.N/limit.N)
+		full, empty := "━", "┄"
+		if c.ascii {
+			full, empty = "#", "."
+		}
+		filled := int(math.Round(16 * ratio))
+		c.put(9, y, muted, strings.Repeat(empty, 16))
+		c.put(9, y, col, strings.Repeat(full, filled))
+		if label != "CPU" {
+			c.put(26, y, col, fmt.Sprintf("%3.0f%%", 100*ratio))
+		}
+	}
+	c.put(32, y, col, desc)
+}
+func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
+	w, h := s.Size()
+	c := canvas{s, w, h, d.Mono, d.ASCII}
+	style := tcell.StyleDefault
+	if !c.mono {
+		style = style.Background(tcell.NewHexColor(base))
+	}
+	s.Fill(' ', style)
+	defer s.Show()
+	if w < 60 || h < 16 {
+		c.put(0, 0, amber, "PULSAR  60x16 minimum   q quit")
+		return
+	}
+	state := "LIVE"
+	if d.frame.Stale(now) {
+		state = "STALE"
+	}
+	if d.paused != nil {
+		d = d.paused
+		state = "PAUSED"
+	}
+	y := 1
+	if !c.ascii && w >= 80 && h >= 24 {
+		for i, line := range logo {
+			for j, r := range []rune(line) {
+				c.put(j+2, i, []int32{cyan, 0x48ddfd, 0x66aeff, 0x828aff, 0xa588ff, violet}[j/9], string(r))
+			}
+		}
+		y = 5
+	} else {
+		c.put(2, 0, cyan, "PULSAR")
+	}
+	if d.Demo {
+		state = "DEMO  " + state
+	}
+	c.put(w-len(state)-2, 0, amber, state)
+	if d.menu {
+		c.rule(y)
+		c.put(2, y+2, cyan, "Select server")
+		for i, r := range d.rows() {
+			c.row(y+4+i, r.name, r.id == d.selected)
+		}
+		c.put(2, h-1, muted, "Up/Down select   Enter connect   q quit")
+		return
+	}
+	c.rule(y)
+	y++
+	if d.frame.Seq == 0 {
+		c.put(2, y, muted, "Waiting for first snapshot...")
+		return
+	}
+	c.put(2, y, white, fmt.Sprintf("%.24s   %s UTC    #%d", d.frame.Name, d.frame.At.UTC().Format("15:04:05"), d.frame.Seq))
+	if d.gaps > 0 {
+		c.put(w-18, y, amber, fmt.Sprintf("missed %d", d.gaps))
+	}
+	y++
+	if d.detail != "" {
+		d.drawDetail(c, y)
+		return
+	}
+	m := d.frame.Host
+	if m.CPU.State != p.Unsupported {
+		c.gauge(y, "CPU", m.CPU, p.Value(100), cyan)
+		c.gauge(y+1, "RAM", m.Memory, m.Capacity, violet)
+		c.gauge(y+2, "DISK", m.Disk, m.DiskTotal, muted)
+		if w >= 90 {
+			c.graph(w-32, y, cyan, d.history["CPU"])
+			c.graph(w-32, y+1, violet, d.history["RAM"])
+		}
+		y += 3
+		c.put(2, y, cyan, "READ   "+number(m.Read, mib, " MiB/s"))
+		c.put(30, y, cyan, "RX   "+number(m.RX, 125000, " Mb/s"))
+		c.put(2, y+1, violet, "WRITE  "+number(m.Write, mib, " MiB/s"))
+		c.put(30, y+1, violet, "TX   "+number(m.TX, 125000, " Mb/s"))
+		if w >= 116 {
+			c.graph(w-64, y, cyan, d.history["READ"])
+			c.graph(w-64, y+1, violet, d.history["WRITE"])
+			c.graph(w-32, y, cyan, d.history["RX"])
+			c.graph(w-32, y+1, violet, d.history["TX"])
+		}
+		y += 2
+	} else {
+		c.put(2, y, muted, "Linux host counters unavailable on this platform")
+		y++
+	}
+	c.rule(y)
+	y++
+	header := "PROJECT"
+	key := "p:"
+	if d.all || d.project != "" {
+		header = "CONTAINER " + d.project
+		key = "c:"
+	}
+	if d.issues {
+		header = "STOPPED " + header
+	}
+	c.put(4, y, muted, fmt.Sprintf("%-21.21s STATE     CPU       MEMORY", header))
+	if w >= 88 {
+		c.put(56, y, muted, "CPU / last 30 samples (auto)")
+	}
+	y++
+	rows := d.rows()
+	if len(rows) == 0 {
+		msg := "No matching containers"
+		if d.frame.Docker == p.Unknown {
+			msg = "Docker unavailable or inventory too large"
+		}
+		if d.frame.Docker == p.Disabled {
+			msg = "Docker monitoring disabled"
+		}
+		c.put(2, y, amber, msg)
+	}
+	pos := d.position(rows)
+	n := max(1, h-y-2)
+	start := max(0, pos-n+1)
+	for i := start; i < min(len(rows), start+n); i++ {
+		r := rows[i]
+		col := int32(green)
+		status := "UP"
+		if !r.running {
+			status = "DOWN"
+			col = amber
+			if key == "p:" {
+				status = "CHECK"
+			}
+		}
+		c.row(y, r.name, r.id == d.selected)
+		c.put(26, y, col, status)
+		c.put(32, y, white, fmt.Sprintf("%7s %12s", number(r.metrics.CPU, 1, "%"), number(r.metrics.Memory, mib, " MiB")))
+		if w >= 88 {
+			c.graph(56, y, cyan, d.history[key+r.id])
+		}
+		y++
+	}
+	c.rule(h - 2)
+	help := "Enter open  b back  a all  i issues  h host  Space pause  q quit"
+	if d.Demo {
+		help += "  s servers"
+	}
+	if w < 80 {
+		help = "Enter open  b back  a all  i issues  h host  q quit"
+	}
+	if d.paused != nil {
+		help = "Space resume   q quit"
+	}
+	c.put(2, h-1, muted, help)
+}
+func (c canvas) row(y int, name string, selected bool) {
+	col := int32(white)
+	if selected {
+		col = cyan
+		c.put(1, y, col, ">")
+	}
+	c.put(4, y, col, fmt.Sprintf("%.21s", name))
+}
+func (d *Dashboard) drawDetail(c canvas, y int) {
+	m := d.frame.Host
+	title := "HOST"
+	if d.detail != "@host" {
+		title = "Instance no longer present"
+		m = p.Metrics{}
+		for _, v := range d.frame.Items {
+			if v.ID == d.detail {
+				m = v.Metrics
+				title = fmt.Sprintf("%.18s / %.24s  %.12s", v.Project, v.Name, v.ID)
+				break
+			}
+		}
+	}
+	c.put(2, y, cyan, title)
+	y++
+	for i, r := range []struct {
+		name  string
+		value p.Metric
+		scale float64
+		unit  string
+	}{
+		{"CPU", m.CPU, 1, "%"}, {"RAM", m.Memory, mib, " MiB"}, {"CAPACITY", m.Capacity, mib, " MiB"}, {"DISK", m.Disk, gib, " GiB"}, {"READ", m.Read, mib, " MiB/s"}, {"WRITE", m.Write, mib, " MiB/s"}, {"NET RX", m.RX, 125000, " Mb/s"}, {"NET TX", m.TX, 125000, " Mb/s"},
+	} {
+		if i == 3 && d.detail != "@host" {
+			continue
+		}
+		col := int32(cyan)
+		if i%2 == 1 {
+			col = violet
+		}
+		c.put(2, y, col, fmt.Sprintf("%-10s %s", r.name, number(r.value, r.scale, r.unit)))
+		k := strings.TrimPrefix(r.name, "NET ")
+		if d.detail != "@host" {
+			if i == 0 {
+				k = "c:" + d.detail
+			} else {
+				k = ""
+			}
+		}
+		if w := c.w; w >= 70 {
+			c.graph(w-32, y, col, d.history[k])
+		}
+		y++
+	}
+	c.put(2, c.h-1, muted, "b back   Space pause   q quit")
+}

@@ -1,0 +1,83 @@
+package terminal
+
+import (
+	p "github.com/AlexItDev91/pulsar/internal/protocol"
+	"github.com/gdamore/tcell/v2"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestDashboard(t *testing.T) {
+	s := tcell.NewSimulationScreen("UTF-8")
+	if err := s.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fini()
+	d := Dashboard{Demo: true, ASCII: true, Mono: true}
+	d.Accept(DemoFrame(0, 1))
+	show := func(w, h int) string {
+		s.SetSize(w, h)
+		d.Draw(s, time.Now())
+		cells, _, _ := s.GetContents()
+		var out strings.Builder
+		for _, c := range cells {
+			for _, r := range c.Runes {
+				if r > 127 {
+					t.Fatal("non-ascii")
+				}
+				out.WriteRune(r)
+			}
+		}
+		return out.String()
+	}
+	expect := func(w, h int, v string) {
+		if !strings.Contains(show(w, h), v) {
+			t.Error("missing", v)
+		}
+	}
+	press := func(key tcell.Key, ch rune) { d.Key(tcell.NewEventKey(key, ch, tcell.ModNone)) }
+	typeKey := func(ch rune) { press(tcell.KeyRune, ch) }
+	expect(80, 24, "PULSAR")
+	press(tcell.KeyEnter, 0)
+	expect(80, 24, "worker")
+	press(tcell.KeyEnter, 0)
+	expect(100, 30, "NET RX")
+	typeKey('b')
+	typeKey('b')
+	typeKey('h')
+	expect(80, 24, "DISK")
+	typeKey('b')
+	typeKey(' ')
+	d.Accept(DemoFrame(0, 2))
+	expect(80, 24, "PAUSED")
+	typeKey(' ')
+	expect(80, 24, "LIVE")
+	typeKey('s')
+	expect(80, 24, "Select server")
+	press(tcell.KeyDown, 0)
+	press(tcell.KeyEnter, 0)
+	d.Accept(DemoFrame(d.Server, 3))
+	expect(80, 24, "eu-lab")
+	show(10, 4)
+}
+func TestSelectionAndGaps(t *testing.T) {
+	var d Dashboard
+	f := DemoFrame(0, 1)
+	d.Accept(f)
+	d.Key(tcell.NewEventKey(tcell.KeyRune, 'a', 0))
+	d.Key(tcell.NewEventKey(tcell.KeyDown, 0, 0))
+	id := d.selected
+	f.Items = append([]p.Item{{ID: "first", Name: "aaa", Project: "aaa"}}, f.Items...)
+	f.Seq = 4
+	d.Accept(f)
+	if id == "" || id != d.selected || d.gaps != 2 {
+		t.Fatal(id, d.selected, d.gaps)
+	}
+	d.Key(tcell.NewEventKey(tcell.KeyRune, 'i', 0))
+	for _, r := range d.rows() {
+		if r.running {
+			t.Fatal("filter")
+		}
+	}
+}
