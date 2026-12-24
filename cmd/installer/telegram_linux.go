@@ -135,10 +135,7 @@ func configureTelegram() error {
 	if err != nil {
 		return err
 	}
-	if err = write(alertPath, []byte(alertUnit), 0644); err != nil {
-		return err
-	}
-	if err = activateTelegram(tokenPath, data, old); err != nil {
+	if err = activateAlertsUnit(alertPath, tokenPath, data, old); err != nil {
 		return err
 	}
 	fmt.Println("Telegram alerts enabled. Check systemctl status pulsar-alerts.")
@@ -202,4 +199,11 @@ func activateTelegram(path string, data, old []byte) error {
 		err = errors.Join(err, command("systemctl", "restart", alertService))
 	}
 	return err
+}
+
+func activateAlertsUnit(path, token string, data, old []byte) error {
+	if err := write(path, []byte(alertUnit), 0644); err != nil {
+		return err
+	}
+	return activateTelegram(token, data, old)
 }
