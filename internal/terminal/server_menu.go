@@ -50,5 +50,5 @@ func (d *Dashboard) drawServers(c canvas, y int) {
 			c.put(c.w-9, row, green, "Current")
 		}
 	}
-	c.put(2, c.h-1, muted, "Up/Down Select  Enter Connect  Esc Back  Q Quit")
+	c.put(2, c.h-1, muted, "UP/DOWN Select  ENTER Connect  ESC Back  Q Quit")
 }

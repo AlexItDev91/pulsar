@@ -188,7 +188,7 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		s.Show()
 	}()
 	if w < 60 || h < 16 {
-		c.put(0, 0, amber, "PULSAR  60x16 minimum   q quit")
+		c.put(0, 0, amber, "PULSAR  60x16 minimum   Q Quit")
 		return
 	}
 	active := d
@@ -243,11 +243,11 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	}
 	if d.menu {
 		c.rule(y)
-		c.put(2, y+2, cyan, "Select server")
+		c.put(2, y+2, cyan, "Select Server")
 		for i, r := range d.rows() {
 			c.row(y+4+i, r.name, r.id == d.selected)
 		}
-		c.put(2, h-1, muted, "Up/Down select   Enter connect   q quit")
+		c.put(2, h-1, muted, "UP/DOWN Select   ENTER Connect   Q Quit")
 		return
 	}
 	c.rule(y)
@@ -347,15 +347,15 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		y++
 	}
 	c.rule(h - 2)
-	help := "Enter open  b back  a all  i issues  h host  p processes  q quit"
+	help := "ENTER Open  B Back  A All  I Issues  H Host  P Processes  Q Quit"
 	if d.Demo || d.Profile != "" {
-		help += "  s servers"
+		help += "  S Servers"
 	}
 	if w < 80 {
-		help = "Enter open  b back  a all  i issues  p processes  q quit"
+		help = "ENTER Open  B Back  A All  I Issues  P Processes  Q Quit"
 	}
-	if d.paused != nil {
-		help = "Space resume   q quit"
+	if paused {
+		help = "SPACE Resume   Q Quit"
 	}
 	c.put(2, h-1, muted, help)
 }
@@ -412,7 +412,7 @@ func (d *Dashboard) drawDetail(c canvas, y int) {
 		}
 		y++
 	}
-	c.put(2, c.h-1, muted, "b back   Space pause   q quit")
+	c.put(2, c.h-1, muted, "B Back   SPACE Pause   Q Quit")
 }
 
 func (d *Dashboard) drawHostHistory(c canvas, y int, paused bool) {
@@ -433,12 +433,12 @@ func (d *Dashboard) drawHostHistory(c canvas, y int, paused bool) {
 		}
 	}
 	c.rule(c.h - 2)
-	help := "h host  p processes  Space pause  q quit"
+	help := "H Host  P Processes  SPACE Pause  Q Quit"
 	if d.Profile != "" {
-		help += "   s servers"
+		help += "   S Servers"
 	}
 	if paused {
-		help = "Space resume   q quit"
+		help = "SPACE Resume   Q Quit"
 	}
 	c.put(2, c.h-1, muted, help)
 }

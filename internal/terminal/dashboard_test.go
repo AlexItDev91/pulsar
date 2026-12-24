@@ -54,7 +54,7 @@ func TestDashboard(t *testing.T) {
 	typeKey(' ')
 	expect(80, 24, "LIVE")
 	typeKey('s')
-	expect(80, 24, "Select server")
+	expect(80, 24, "Select Server")
 	press(tcell.KeyDown, 0)
 	press(tcell.KeyEnter, 0)
 	d.Accept(DemoFrame(d.Server, 3))
@@ -100,12 +100,12 @@ func TestStandaloneHostScreen(t *testing.T) {
 	for _, c := range cells {
 		out.WriteString(string(c.Runes))
 	}
-	for _, word := range []string{"Docker", "PROJECT", "CONTAINER", "i issues"} {
+	for _, word := range []string{"Docker", "PROJECT", "CONTAINER", "I Issues"} {
 		if strings.Contains(out.String(), word) {
 			t.Errorf("irrelevant %q in host view", word)
 		}
 	}
-	for _, word := range []string{"CPU", "RAM", "DISK", "READ", "WRITE", "RX", "TX", "Space pause"} {
+	for _, word := range []string{"CPU", "RAM", "DISK", "READ", "WRITE", "RX", "TX", "SPACE Pause"} {
 		if !strings.Contains(out.String(), word) {
 			t.Errorf("missing %q", word)
 		}

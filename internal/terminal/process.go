@@ -148,7 +148,7 @@ func (v processView) peaks(limit int) []p.ProcessSample {
 }
 
 func (v processView) draw(c canvas, y int) {
-	c.put(2, c.h-1, muted, "Left/Right time  k peak  l live  b back  q quit")
+	c.put(2, c.h-1, muted, "LEFT/RIGHT Time  K Peak  L Live  B Back  Q Quit")
 	if len(v.samples) == 0 {
 		c.put(2, y, amber, "Process data unavailable from this collector")
 		return
