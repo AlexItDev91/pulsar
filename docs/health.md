@@ -1,13 +1,13 @@
 # Host health and Telegram
 
-## Scope and implementation plan
+## Scope and implementation status
 
 Pulsar observes Linux host health. It never cleans storage, restarts workloads or changes their configuration. High CPU, RAM occupancy, disk throughput, network traffic, individual processes and optional container statistics are diagnostic context only. A busy host may be doing useful work. Website availability, DNS, TLS, job progress, service expectations and intentional container stops belong to other tools. An independent external observer is required to detect an unreachable or powered-off host.
 
-1. Let the socket hub own viewer lifetime. Start one full sample immediately and target 2.5 seconds between samples for any number of subscribers. Stop at the last disconnect. Reset rate baselines on resume. Check two viewers, disconnect, resume and shutdown.
-2. Run an optional independent host health service every 30 seconds, including while viewing. Start with available blocks and inodes on the root filesystem. Separate Linux observations, individual rules, incident state and delivery. Check boundary values, missing data, restart and failed delivery.
-3. Configure Telegram locally through the installed server installer. Test delivery before enabling. Verify redaction, permissions and failure behavior. Keep the collector restricted to Unix sockets.
-4. Extend coverage to additional local mounts, unexpected transitions to read-only on writable filesystems, confirmed block I/O errors, kernel OOM kills, sustained memory pressure and host reboots. Distinguish missing counters from zero, boot ID changes from service restarts and intentional read-only mounts from failures. Do not infer errors from throughput or memory occupancy.
+1. The socket hub starts one full sample immediately and targets 2.5 seconds between samples for up to 16 simultaneous viewers. The last disconnect ends sampling and releases idle Docker connections. Rate baselines reset on resume.
+2. A separate optional service checks Linux host health every 30 seconds, including while viewing. It reads filesystem and kernel counters without scanning processes or contacting Docker.
+3. The installed setup wizard tests Telegram delivery before activation. Only the alert service needs outbound network access. The collector stays restricted to Unix sockets.
+4. Planned work covers additional local mounts, unexpected transitions to read-only on writable filesystems and confirmed block I/O errors. Intentional read-only mounts and high throughput alone must never trigger alerts.
 
 Without viewers or configured alerts there is no periodic metric collection. The socket listener stays available. A local probe counts as a viewer. Pausing the UI keeps its connection open. An SSH exporter can take another write to notice a disconnect. The first sample after idle has no interval rates. Only sampled process rankings from the last five minutes are eligible for replay. Idle gaps cannot be reconstructed. Direct stdout streaming counts as continuous demand.
 
@@ -34,6 +34,12 @@ Source builds only. The published alpha.1 installer does not include these featu
 Disable periodic checks and delivery with `sudo systemctl disable --now pulsar-alerts`. This retains local settings and incident state. Use `sudo systemctl enable --now pulsar-alerts` to resume. Stop and disable before rolling back to a build without alert support. After switching compatible builds, restart the enabled alerts service to load the new code.
 
 The installer stores the token and destination in plaintext in root-owned `/etc/pulsar/telegram.json` (0600). Protect backups accordingly. The dedicated service receives a private copy through [systemd credentials](https://man7.org/linux/man-pages/man5/systemd.exec.5.html). The collector, exporter and viewing client have no access to it. Telegram receives the OS hostname, timestamps and affected system metrics. No process arguments, Docker metadata or SSH credentials are sent.
+
+## Activation and rollback
+
+Use the installed executable after installing the server bundle. The wizard refuses to initialize an empty installation directory or configure a different installed version. The service reports readiness to systemd after loading its credentials and incident state. A successful test message alone does not establish service readiness.
+
+If activation fails, the wizard attempts to restore the previous credentials and startup state. A previously stopped service should remain stopped. If restoration fails, inspect the journal and the status of both `systemctl is-active pulsar-alerts` and `systemctl is-enabled pulsar-alerts` before retrying. Do not post the configuration file in diagnostics. After changing channels, pending alerts can reach the new destination.
 
 ## Current rules and limits
 
