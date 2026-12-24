@@ -83,7 +83,12 @@ func exists(path string) bool  { _, e := os.Lstat(path); return !os.IsNotExist(e
 func account(name string) bool { return exec.Command("id", "-u", name).Run() == nil }
 func ensureDirectory(path string) error {
 	if !exists(path) {
-		if e := os.Mkdir(path, 0755); e != nil {
+		const mode = 0755
+		if e := os.Mkdir(path, mode); e != nil {
+			return e
+		}
+		// The download command uses umask 077. Service users must traverse this directory.
+		if e := os.Chmod(path, mode); e != nil {
 			return e
 		}
 	}
