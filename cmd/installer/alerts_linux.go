@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -72,6 +73,23 @@ func (m *monitor) persist() {
 		fmt.Fprintln(os.Stderr, "cannot persist incident state", err)
 	}
 }
+func (m *monitor) start() error {
+	if err := m.load(); err != nil {
+		return err
+	}
+	socket := os.Getenv("NOTIFY_SOCKET")
+	if socket == "" {
+		return errors.New("systemd readiness socket unavailable")
+	}
+	conn, err := net.Dial("unixgram", socket)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	_, err = conn.Write([]byte("READY=1"))
+	return err
+}
+
 func runAlerts() error {
 	credentials, dir := os.Getenv("CREDENTIALS_DIRECTORY"), os.Getenv("STATE_DIRECTORY")
 	if os.Geteuid() == 0 || !filepath.IsAbs(credentials) || !filepath.IsAbs(dir) {
@@ -90,7 +108,7 @@ func runAlerts() error {
 		return err
 	}
 	m := monitor{path: filepath.Join(dir, "incidents.json")}
-	if err = m.load(); err != nil {
+	if err = m.start(); err != nil {
 		return err
 	}
 	checks := []health.Check{health.Disk{}, health.Inodes{}, health.Memory{}, health.OOM{}, health.Reboot{}}

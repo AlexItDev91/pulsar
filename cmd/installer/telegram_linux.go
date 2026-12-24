@@ -22,7 +22,8 @@ Description=Pulsar host health alerts
 After=network.target
 
 [Service]
-Type=exec
+Type=notify
+TimeoutStartSec=15
 DynamicUser=yes
 StateDirectory=pulsar-alerts
 StateDirectoryMode=0700
@@ -47,6 +48,15 @@ WantedBy=multi-user.target
 `
 )
 
+func runningInstaller(path string) bool {
+	self, err := os.Stat("/proc/self/exe")
+	if err != nil {
+		return false
+	}
+	installed, err := os.Stat(path)
+	return err == nil && os.SameFile(self, installed)
+}
+
 func configureTelegram() error {
 	if len(os.Args) != 2 || !term.IsTerminal(int(os.Stdin.Fd())) {
 		return errors.New("run installer telegram interactively without arguments")
@@ -56,6 +66,9 @@ func configureTelegram() error {
 	}
 	if marker := readCounter(root + "/.managed"); marker != "pulsar-v1" || !exists(root+"/current/installer") {
 		return errors.New("install Pulsar first")
+	}
+	if !runningInstaller(root + "/current/installer") {
+		return errors.New("run /opt/pulsar/current/installer telegram from the installed release")
 	}
 	if err := ensureDirectory(config); err != nil {
 		return err

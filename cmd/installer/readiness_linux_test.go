@@ -27,7 +27,7 @@ func TestAlertReadiness(t *testing.T) {
 			t.Fatal(err)
 		}
 		m := monitor{path: path}
-		if err := m.load(); (err == nil) != (data == "{}") {
+		if err := m.start(); (err == nil) != (data == "{}") {
 			t.Fatal("unexpected state load result", err)
 		}
 		wait := time.Second
@@ -44,5 +44,19 @@ func TestAlertReadiness(t *testing.T) {
 		} else if err != nil || string(buf[:n]) != "READY=1" {
 			t.Fatal("missing service readiness", err)
 		}
+	}
+}
+
+func TestRunningInstaller(t *testing.T) {
+	path, err := os.Executable()
+	if err != nil || !runningInstaller(path) {
+		t.Fatal("failed to recognize installed binary", err)
+	}
+	other := filepath.Join(t.TempDir(), "installer")
+	if err := os.WriteFile(other, []byte("different build"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if runningInstaller(other) {
+		t.Fatal("accepted different executable")
 	}
 }
