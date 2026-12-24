@@ -63,14 +63,17 @@ type Memory struct{}
 
 func (Memory) Key() string { return "memory" }
 
-const stallLimit = 10
+const (
+	stallLimit    = 10
+	stallRecovery = 5
+)
 
-func (Memory) Evaluate(f Facts, _ Level) Result {
+func (Memory) Evaluate(f Facts, last Level) Result {
 	if f.Stall == nil {
 		return Result{}
 	}
 	level := Normal
-	if *f.Stall >= stallLimit {
+	if *f.Stall >= stallLimit || (last == Critical && *f.Stall >= stallRecovery) {
 		level = Critical
 	}
 	return Result{level, fmt.Sprintf("memory pressure (full avg60) %.2f%%", *f.Stall)}

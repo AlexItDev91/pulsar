@@ -47,7 +47,7 @@ If activation fails, the wizard attempts to restore the previous credentials and
 |---|---|---|
 | Available blocks on / (unprivileged allocation) | Warning below 15%, critical below 5% | Above 20% |
 | Free inodes on / | Warning below 15%, critical below 5% | Above 20% |
-| Linux [memory PSI](https://docs.kernel.org/accounting/psi.html) | Full stall avg60 at least 10% | Below 10% |
+| Linux [memory PSI](https://docs.kernel.org/accounting/psi.html) | Full stall avg60 at least 10% | Below 5% |
 | Kernel oom_kill counter | Increase within one observed boot | One event |
 | Boot ID | Change from saved baseline | One informational event |
 
