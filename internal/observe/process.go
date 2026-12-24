@@ -23,7 +23,7 @@ func parseProcess(raw string, pageSize uint64) (processStat, bool) {
 	var v processStat
 	prefix, tail, ok := strings.Cut(raw, " (")
 	end := strings.LastIndexByte(tail, ')')
-	if !ok || end <= 0 {
+	if !ok || end < 0 {
 		return v, false
 	}
 	pid, e := strconv.Atoi(prefix)
@@ -55,7 +55,9 @@ func parseProcess(raw string, pageSize uint64) (processStat, bool) {
 		return v, false
 	}
 	name := strings.Clone(tail[:min(end, 32)])
-	if !p.ValidLabel(name) {
+	if name == "" {
+		name = "unnamed"
+	} else if !p.ValidLabel(name) {
 		name = strings.Map(func(r rune) rune {
 			if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '-' {
 				return r
