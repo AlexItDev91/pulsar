@@ -121,3 +121,41 @@ func fakeSSHPolicy(t *testing.T, dir, block string) {
 		t.Fatal(err)
 	}
 }
+
+func TestSetupSSHRechecksCreatedViewer(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	t.Setenv("QA", dir)
+	paths := sshFiles{filepath.Join(dir, "sshd_config"), filepath.Join(dir, "backup")}
+	original := []byte("# original\n")
+	if err := os.WriteFile(paths.path, original, 0644); err != nil {
+		t.Fatal(err)
+	}
+	fakeSSHPolicy(t, dir, policy)
+	files := []struct{ name, script string }{
+		{"systemctl", "exit 0"},
+		{"useradd", `printf '%s\n' "$@" > "$QA/account"
+printf '%s\n' '#!/bin/sh' 'echo "authenticationmethods any"' > "$QA/sshd"`},
+	}
+	for _, f := range files {
+		if err := os.WriteFile(filepath.Join(dir, f.name), []byte("#!/bin/sh\n"+f.script+"\n"), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := paths.setup(original, "ssh.service", 0644)
+	if err == nil || !strings.Contains(err.Error(), "AuthenticationMethods") {
+		t.Fatalf("expected changed effective policy to block enrollment, got %v", err)
+	}
+	args, err := os.ReadFile(filepath.Join(dir, "account"))
+	if err != nil || !strings.Contains(string(args), "--shell\n/usr/sbin/nologin\n") {
+		t.Fatal("viewer must remain disabled", err)
+	}
+	active, err := os.ReadFile(paths.path)
+	if err != nil || installedPolicy(active) != policy {
+		t.Fatal("expected managed policy for retry", err)
+	}
+	saved, err := os.ReadFile(paths.backup)
+	if err != nil || string(saved) != string(original) {
+		t.Fatal("expected original backup", err)
+	}
+}
