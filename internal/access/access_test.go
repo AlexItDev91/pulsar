@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -55,6 +56,9 @@ func TestProfiles(t *testing.T) {
 	list, e := s.List()
 	if e != nil || len(list) != 1 || list[0] != p {
 		t.Fatal(e)
+	}
+	if runtime.GOOS == "windows" {
+		return // Windows checks the file ACL instead of POSIX permission bits.
 	}
 	if e = os.Chmod(filepath.Join(dir, p.ID+".json"), 0644); e != nil {
 		t.Fatal(e)
