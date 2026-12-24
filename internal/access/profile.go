@@ -25,6 +25,7 @@ type Profile struct {
 	Node        string
 	HostKey     string
 	Identity    string
+	Autoload    string `json:",omitempty"`
 }
 
 // InstallCommand is reserved because the CLI accepts a bare profile ID.
@@ -68,6 +69,9 @@ func PublicKey(s string) (string, string, error) {
 	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(k))), ssh.FingerprintSHA256(k), nil
 }
 func (v Profile) Validate() error {
+	if v.Autoload != "" && !validKeyName(v.Autoload) {
+		return errors.New("invalid viewing key filename")
+	}
 	if v.ID == InstallCommand {
 		return errors.New("profile ID is reserved for the " + InstallCommand + " command")
 	}
@@ -101,7 +105,13 @@ func (s Store) prepare() error {
 	}
 	return checkPath(s.Dir, true)
 }
-func (s Store) Save(v Profile) error {
+func (s Store) Save(v Profile) error { return s.write(v, nil) }
+func (s Store) SetAutoload(old Profile, name string) error {
+	next := old
+	next.Autoload = name
+	return s.write(next, &old)
+}
+func (s Store) write(v Profile, old *Profile) error {
 	if e := v.Validate(); e != nil {
 		return e
 	}
@@ -122,6 +132,18 @@ func (s Store) Save(v Profile) error {
 	}
 	if e = checkPath(tmp.Name(), false); e != nil {
 		return e
+	}
+	if old != nil {
+		list, e := s.List()
+		if e != nil {
+			return e
+		}
+		for _, current := range list {
+			if current == *old {
+				return os.Rename(tmp.Name(), filepath.Join(s.Dir, v.ID+".json"))
+			}
+		}
+		return errors.New("profile changed during setup")
 	}
 	// A hard link publishes a complete file and cannot replace an existing pin.
 	if e = os.Link(tmp.Name(), filepath.Join(s.Dir, v.ID+".json")); e != nil {

@@ -2,6 +2,18 @@
 
 For current commands, supported features and limitations, see the [alpha guide](alpha.md). The following sections describe the target design and acceptance criteria. Keep real profiles and keys out of the repository.
 
+## Automatic key loading in the source client
+
+The published alpha.1 binary supports agent mode only. Build the client from main for the new wizard. Run `pulsar server add` in a trusted local login. Choose **1** for automatic loading or **2** to keep using a preloaded agent, including hardware keys. Use a separate encrypted Ed25519 viewing key with a matching public file. Enter just the filename, for example `pulsar_lab` for `~/.ssh/pulsar_lab` and `~/.ssh/pulsar_lab.pub`. Verify both fingerprints and type `ENABLE` to opt in.
+
+For an existing profile, run `pulsar server autoload lab` with its ID. Only the original viewing identity is accepted. A successful connection saves the filename in the protected profile. After login run `pulsar` as usual. OpenSSH may still prompt if a key store is locked. Pulsar never asks for a passphrase or reads private key contents.
+
+- **macOS** uses Apple OpenSSH with `ssh-add --apple-use-keychain` for the selected key. Allow Keychain access during setup.
+- **Windows** uses the system OpenSSH Authentication Agent. If needed, approve the UAC prompt to start the service and set automatic startup. Key loading runs as the signed-in user.
+- **Linux** uses the user GCR agent socket where installed. Enable passphrase storage in the desktop prompt if available. Otherwise, a running login agent is required and OpenSSH may prompt once per session. A bare terminal without a login agent cannot provide persistent unlocking.
+
+Use a trusted local agent. Automatic loading is disabled in detected SSH sessions. Programs with access to the agent may request signatures. The client can add a missing key again after an agent reset. To stop this, run `pulsar server autoload lab` and enter `OFF`. This does not clear an agent, reverse OS settings, erase stored passphrases or revoke server access. OS changes may persist even if the connection test fails. Disable automatic loading before reverting to alpha.1, which rejects unknown profile fields.
+
 ## Selecting a server
 
 Run `pulsar` as a regular user on macOS, Windows, or Linux. Ubuntu will be the first Linux distribution tested. Build the menu locally without attempting to log in to every server. These profiles are fictional.
@@ -48,10 +60,10 @@ The client uses system OpenSSH and never reads a private key, stores a passphras
 
 ## First connection
 
-The proposed commands are not implemented yet. First launch opens the same wizard as `pulsar server add`. Allow cancellation before connecting. Enable automatic login only after verification succeeds.
+First launch opens the same wizard as `pulsar server add`. Allow cancellation before connecting. Enable automatic login only after verification succeeds.
 
 1. **Prepare the server independently.** An administrator installs the exporter and restricts `pulsar-view` through a trusted provider console or an established deployment system. Keep existing SSH access boundaries and open no new port. If SSH requires a private network, connect the device to it first.
-2. **Enroll the device.** The operator generates a dedicated key pair outside Pulsar using standard tools. The wizard lists public keys from the dedicated agent by fingerprint. If the agent is empty, show instructions and stop. Never request a private key or password. Display the selected public key and its SHA-256 fingerprint. The administrator verifies the fingerprint with the owner over a trusted channel and grants that key read-only access on the selected host.
+2. **Enroll the device.** The operator generates a dedicated key pair outside Pulsar using standard tools. The source client supports automatic loading or selection by fingerprint from an existing agent. Never request a private key or password. Display the selected public key and its SHA-256 fingerprint. The administrator verifies the fingerprint with the owner over a trusted channel and grants that key read-only access on the selected host.
 3. **Verify the server.** Enter the label, address, port, environment, and host ID. Paste the host public key from a trusted console or verified inventory. Display its SHA-256 fingerprint for comparison with the console. A key obtained solely from the new network address is insufficient. Offer no option to accept an unknown key. Avoid shared enrollment secrets and keep administrative credentials out of Pulsar.
 4. **Test and save.** Use protected temporary files for the public settings. Verify the host before authenticating the operator. Open only the metrics stream and check the protocol version and host ID. Save the profile on success. Preserve existing settings on failure. Reusing a profile name must never replace a trusted key. Use the separate rotation procedure.
 5. **Reconnect.** Select an enrolled profile. Hardware confirmation requires explicit operator action after disconnects. Never prompt repeatedly in the background. Close the session when the device locks or the client exits. After sleep, recheck the connection and snapshot freshness.

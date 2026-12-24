@@ -57,6 +57,9 @@ func (v Profile) Open(parent context.Context) (*Session, error) {
 	if !filepath.IsAbs(sshPath()) {
 		return nil, errors.New("system OpenSSH unavailable")
 	}
+	if e := v.loadKey(parent, false); e != nil {
+		return nil, e
+	}
 	dir, e := os.MkdirTemp("", "pulsar-ssh-")
 	if e != nil {
 		return nil, e
@@ -79,6 +82,7 @@ func (v Profile) Open(parent context.Context) (*Session, error) {
 	ctx, cancel := context.WithCancel(parent)
 	cmd := exec.CommandContext(ctx, sshPath(), v.args()...)
 	cmd.Dir = dir
+	v.useAgent(cmd)
 	stream, e := cmd.StdoutPipe()
 	if e != nil {
 		cancel()
@@ -108,7 +112,8 @@ func (v Profile) Probe(ctx context.Context) (p.Frame, error) {
 }
 
 // Identities returns only supported public keys, without agent comments.
-func Identities(ctx context.Context) ([]string, error) {
+func Identities(ctx context.Context) ([]string, error) { return identities(ctx, "") }
+func identities(ctx context.Context, socket string) ([]string, error) {
 	path := sshPath()
 	if !filepath.IsAbs(path) {
 		return nil, errors.New("system OpenSSH unavailable")
@@ -116,7 +121,11 @@ func Identities(ctx context.Context) ([]string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	tool := filepath.Join(filepath.Dir(path), "ssh-add"+filepath.Ext(path))
-	b, e := exec.CommandContext(ctx, tool, "-L").Output()
+	cmd := exec.CommandContext(ctx, tool, "-L")
+	if socket != "" {
+		cmd.Env = append(os.Environ(), "SSH_AUTH_SOCK="+socket)
+	}
+	b, e := cmd.Output()
 	if e != nil {
 		return nil, errors.New("load a dedicated viewing key into ssh-agent first")
 	}

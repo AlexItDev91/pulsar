@@ -6,6 +6,8 @@ Pulsar is a terminal monitor for Linux servers and Docker containers. The design
 
 Run `pulsar install-command` on a verified release client. Paste the output into the Linux server console. After installation, run `sudo /opt/pulsar/current/installer authorize` there and `pulsar server add` on the workstation. Use a dedicated viewing key. Docker monitoring requires an explicit opt-in.
 
+The source client also supports [automatic viewing key loading](docs/access.md#automatic-key-loading-in-the-source-client) after login on macOS, Windows and Linux. This feature is newer than alpha.1.
+
 ## Try it locally
 
 With Go 1.26 or later, run the terminal demo from the repository root. It opens no network connections.

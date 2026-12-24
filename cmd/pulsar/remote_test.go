@@ -17,3 +17,18 @@ func TestRemoteSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestAutoloadConsent(t *testing.T) {
+	for _, input := range []string{"", "no\n", "yes\n", "AUTO\n"} {
+		var out bytes.Buffer
+		if promptFor(strings.NewReader(input), &out).confirmAutoload("SHA256:sample") {
+			t.Fatal("unexpected consent")
+		}
+		if !strings.Contains(out.String(), "SHA256:sample") {
+			t.Fatal("no fingerprint")
+		}
+	}
+	if !promptFor(strings.NewReader("ENABLE\n"), &bytes.Buffer{}).confirmAutoload("SHA256:sample") {
+		t.Fatal("no consent")
+	}
+}

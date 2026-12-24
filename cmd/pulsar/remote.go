@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -58,10 +59,24 @@ func choose(list []access.Profile, id string, q prompt) (access.Profile, error) 
 	}
 	return list[i], nil
 }
-func (q prompt) enroll(ctx context.Context, store access.Store) error {
+func (q prompt) confirmAutoload(fingerprint string) bool {
+	fmt.Fprintln(q.out, "Dedicated viewing key", fingerprint)
+	switch runtime.GOOS {
+	case "darwin":
+		fmt.Fprintln(q.out, "Let Apple OpenSSH store the passphrase in Keychain and reload this key on demand.")
+	case "windows":
+		fmt.Fprintln(q.out, "Enable automatic startup of the Windows OpenSSH agent (may request UAC) and persist this key in it.")
+	case "linux":
+		fmt.Fprintln(q.out, "Enable the user GCR agent socket if installed. Choose Remember in the desktop dialog. Other agents may ask for the passphrase after login.")
+	}
+	fmt.Fprintln(q.out, "Local programs with agent access can request signatures. OS settings survive a failed connection.")
+	return q.ask("Type ENABLE to continue:") == "ENABLE"
+}
+
+func (q prompt) agentKey(ctx context.Context) (string, error) {
 	keys, e := access.Identities(ctx)
 	if e != nil {
-		return e
+		return "", e
 	}
 	fmt.Fprintln(q.out, "PULSAR   Register a viewing identity from ssh-agent")
 	for i, k := range keys {
@@ -70,10 +85,63 @@ func (q prompt) enroll(ctx context.Context, store access.Store) error {
 	}
 	i, e := q.index(len(keys))
 	if e != nil {
+		return "", e
+	}
+
+	return keys[i], nil
+}
+func (q prompt) keyChoice(ctx context.Context) (access.Profile, error) {
+	v := access.Profile{Port: 22}
+	var e error
+	switch q.ask("Viewing key after login [1 automatic, 2 already in agent]:") {
+	case "1":
+		v.Autoload = q.ask("Dedicated encrypted Ed25519 filename in ~/.ssh (without .pub):")
+		v.Identity, e = access.ViewingKey(v.Autoload)
+	case "2":
+		v.Identity, e = q.agentKey(ctx)
+	default:
+		e = errors.New("no key mode selected")
+	}
+	return v, e
+}
+func (q prompt) enable(ctx context.Context, v access.Profile) error {
+	_, fp, e := access.PublicKey(v.Identity)
+	if e != nil {
 		return e
 	}
-	fmt.Fprintln(q.out, "Authorize this public key on the server:", keys[i])
-	v := access.Profile{Identity: keys[i], Port: 22}
+	if !q.confirmAutoload(fp) {
+		return errors.New("automatic loading cancelled")
+	}
+	return v.SetupAutoload(ctx)
+}
+func (q prompt) configure(ctx context.Context, store access.Store, old access.Profile) error {
+	v := old
+	v.Autoload = q.ask("Dedicated key filename in ~/.ssh without .pub, or OFF to return to agent mode:")
+	if v.Autoload == "OFF" {
+		v.Autoload = ""
+	} else {
+		if v.Autoload == "" {
+			return errors.New("no filename supplied")
+		}
+		if e := q.enable(ctx, v); e != nil {
+			return e
+		}
+		if _, e := v.Probe(ctx); e != nil {
+			return e
+		}
+	}
+	if e := store.SetAutoload(old, v.Autoload); e != nil {
+		return e
+	}
+	fmt.Fprintln(q.out, "Updated profile", v.ID)
+	return nil
+}
+func (q prompt) enroll(ctx context.Context, store access.Store) error {
+	v, e := q.keyChoice(ctx)
+	if e != nil {
+		return e
+	}
+	fmt.Fprintln(q.out, "Authorize this public key on the server:", v.Identity)
 	v.ID = q.ask("Profile ID:")
 	v.Environment = q.ask("Environment:")
 	v.Host = q.ask("Host:")
@@ -92,6 +160,11 @@ func (q prompt) enroll(ctx context.Context, store access.Store) error {
 	fmt.Fprintln(q.out, "Verify this HOST fingerprint in the provider console:", fp)
 	if q.ask("Type the profile ID to verify and connect:") != v.ID {
 		return errors.New("enrollment cancelled")
+	}
+	if v.Autoload != "" {
+		if e = q.enable(ctx, v); e != nil {
+			return e
+		}
 	}
 	if _, e = v.Probe(ctx); e != nil {
 		return e
@@ -116,6 +189,13 @@ func remote(args []string, d terminal.Dashboard, once bool) error {
 	}
 	q := promptFor(os.Stdin, os.Stderr)
 	ctx := context.Background()
+	if len(args) == 3 && args[0] == "server" && args[1] == "autoload" && args[2] != "" {
+		v, e := choose(list, args[2], q)
+		if e != nil {
+			return e
+		}
+		return q.configure(ctx, store, v)
+	}
 	if len(args) == 2 && args[0] == "server" {
 		switch args[1] {
 		case "add":
@@ -128,7 +208,7 @@ func remote(args []string, d terminal.Dashboard, once bool) error {
 		}
 	}
 	if len(args) > 1 {
-		return errors.New("usage: pulsar [profile] | server add | server list")
+		return errors.New("usage: pulsar [profile] | server add | server list | server autoload ID")
 	}
 	id := ""
 	if len(args) == 1 {
