@@ -246,6 +246,10 @@ func install(node string, docker bool) error {
 	if e = write(unitPath, []byte(desired), 0644); e != nil {
 		return e
 	}
+	created, e := os.Lstat(unitPath)
+	if e != nil {
+		return e
+	}
 	e = activate(root, version, func() error {
 		if e := command("systemctl", "daemon-reload"); e != nil {
 			return e
@@ -265,6 +269,9 @@ func install(node string, docker bool) error {
 		if len(old) > 0 && current != "" {
 			return errors.Join(e, write(unitPath, old, 0644), command("systemctl", "daemon-reload"), command("systemctl", "restart", service))
 		}
+		if len(old) == 0 && current == "" {
+			return errors.Join(e, rollbackFirstUnit(unitPath, created, desired))
+		}
 		return errors.Join(e, command("systemctl", "stop", service))
 	}
 	fmt.Println("Collector ready:", node, version)
@@ -283,4 +290,8 @@ func healthy(node string, docker bool) error {
 		return errors.New("collector not ready")
 	}
 	return nil
+}
+
+func rollbackFirstUnit(path string, created os.FileInfo, desired string) error {
+	return command("systemctl", "stop", service)
 }
