@@ -258,3 +258,37 @@ func TestReconnectHidesLiveBadge(t *testing.T) {
 		t.Fatal(line)
 	}
 }
+
+func TestReconnectReplayPreservesCriticalCPUAndHistory(t *testing.T) {
+	var d Dashboard
+	f := DemoFrame(0, 1)
+	f.Host.CPU = p.Value(100)
+	d.Accept(f)
+	for elapsed := time.Duration(0); elapsed < cpuCriticalAfter; elapsed += 5 * time.Second {
+		f.At = f.At.Add(5 * time.Second)
+		f.Processes.At = f.At
+		f.Seq++
+		d.Accept(f)
+	}
+	if d.status.overall != critical {
+		t.Fatal("expected critical sustained CPU before reconnect")
+	}
+	n := len(d.history["CPU"].samples)
+	d.Accept(f)
+	if d.status.overall != critical {
+		t.Errorf("replaying latest snapshot reset status to %s", d.status.overall.label())
+	}
+	if got := len(d.history["CPU"].samples); got != n {
+		t.Errorf("history grew from %d to %d on replay", n, got)
+	}
+	f.Generation = "another-boot"
+	d.Accept(f)
+	if d.frame.Generation != f.Generation || d.status.overall != healthy || len(d.history["CPU"].samples) != 1 {
+		t.Error("new generation must start fresh at the same sequence")
+	}
+	f.Name = "another-server"
+	d.Accept(f)
+	if d.frame.Name != f.Name {
+		t.Error("same sequence from another server discarded")
+	}
+}
