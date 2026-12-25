@@ -145,7 +145,12 @@ func (d *Dashboard) Accept(f p.Frame) {
 	if d.menu {
 		return
 	}
-	if d.frame.Seq != 0 && d.frame.Generation != f.Generation {
+	// A new subscription can replay the collector's latest snapshot.
+	sameSource := d.frame.Name == f.Name && d.frame.Generation == f.Generation
+	if sameSource && d.frame.Seq != 0 && d.frame.Seq == f.Seq {
+		return
+	}
+	if d.frame.Seq != 0 && !sameSource {
 		d.history = nil
 		d.frame = p.Frame{}
 		d.processes = processView{}
