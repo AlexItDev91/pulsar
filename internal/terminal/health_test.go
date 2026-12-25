@@ -235,3 +235,26 @@ func TestGaugeDoesNotRoundUpToThreshold(t *testing.T) {
 		}
 	}
 }
+
+func TestReconnectHidesLiveBadge(t *testing.T) {
+	s := healthScreen(t)
+	s.SetSize(60, 16)
+	d := Dashboard{ASCII: true, Mono: true, Reconnecting: true}
+	f := DemoFrame(0, 1)
+	d.Accept(f)
+	d.Draw(s, f.At)
+	if line := screenLine(s, 0); !strings.Contains(line, "RECONNECTING") || strings.Contains(line, "LIVE") {
+		t.Fatal(line)
+	}
+	d.Reconnecting = false
+	f.Generation = "new"
+	f.Seq += 10
+	d.Accept(f)
+	if d.gaps != 0 {
+		t.Fatal("counted a gap across collector generations")
+	}
+	d.Draw(s, f.At)
+	if line := screenLine(s, 0); !strings.Contains(line, "LIVE") {
+		t.Fatal(line)
+	}
+}

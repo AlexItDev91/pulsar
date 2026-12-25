@@ -68,9 +68,9 @@ func run() error {
 		}
 		return snapshot(in, os.Stdout)
 	}
-	return display(&d, p.NewReader(in))
+	return display(&d, localFeed(p.NewReader(in)))
 }
-func display(d *terminal.Dashboard, r source) error {
+func display(d *terminal.Dashboard, feed streamFeed) error {
 	s, e := tcell.NewScreen()
 	if e != nil {
 		return e
@@ -83,28 +83,17 @@ func display(d *terminal.Dashboard, r source) error {
 	defer cancel()
 	events := make(chan tcell.Event, 8)
 	go s.ChannelEvents(events, ctx.Done())
-	data := make(chan p.Frame)
+	data := make(chan update)
 	done := make(chan error, 1)
 	if d.Demo {
 		for range 30 {
 			d.AdvanceDemo()
 		}
 	} else {
-		go func() {
-
-			for {
-				f, e := r.Next()
-				if e != nil {
-					done <- e
-					return
-				}
-				select {
-				case data <- f:
-				case <-ctx.Done():
-					return
-				}
-			}
-		}()
+		go func() { defer close(done); done <- feed(ctx, data) }()
+		if d.Profile.ID != "" {
+			defer func() { cancel(); <-done }()
+		}
 	}
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
@@ -118,8 +107,11 @@ func display(d *terminal.Dashboard, r source) error {
 				return nil
 			}
 			return e
-		case f := <-data:
-			d.Accept(f)
+		case u := <-data:
+			d.Reconnecting = u.reconnecting
+			if !u.reconnecting {
+				d.Accept(u.frame)
+			}
 		case <-tick.C:
 			if d.Demo {
 				d.AdvanceDemo()

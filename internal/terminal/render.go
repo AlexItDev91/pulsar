@@ -248,6 +248,9 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		d = d.paused
 		state = "PAUSED"
 	}
+	if active.Reconnecting {
+		state = "RECONNECTING"
+	}
 	const margin = 2
 	const compactLogo = "PULSAR"
 	y := 1

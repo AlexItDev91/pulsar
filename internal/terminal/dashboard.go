@@ -37,6 +37,7 @@ type row struct {
 	metrics  p.Metrics
 }
 type Dashboard struct {
+	Reconnecting              bool
 	Profiles                  []ServerProfile
 	SwitchTo                  string
 	picking                   bool
@@ -143,6 +144,12 @@ func (d *Dashboard) move(delta int) {
 func (d *Dashboard) Accept(f p.Frame) {
 	if d.menu {
 		return
+	}
+	if d.frame.Seq != 0 && d.frame.Generation != f.Generation {
+		d.history = nil
+		d.frame = p.Frame{}
+		d.processes = processView{}
+		d.gaps = 0
 	}
 	if d.history == nil {
 		d.history = make(map[string]series)

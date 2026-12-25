@@ -245,12 +245,18 @@ func remote(args []string, d terminal.Dashboard, once bool) error {
 			view.Profiles = append(view.Profiles, serverProfile(server))
 		}
 		view.Profile = serverProfile(v)
-		session, e := v.Open(ctx)
-		if e != nil {
-			return e
+		feed := remoteFeed(func(ctx context.Context) (connection, error) { return v.Open(ctx) }, retryDelay)
+		if strings.HasPrefix(v.Identity, "sk-") {
+			feed = func(ctx context.Context, out chan<- update) error {
+				session, err := v.Open(ctx)
+				if err != nil {
+					return err
+				}
+				defer session.Close()
+				return localFeed(session)(ctx, out)
+			}
 		}
-		e = display(&view, session)
-		session.Close()
+		e = display(&view, feed)
 		if e != errSwitchServer {
 			return e
 		}

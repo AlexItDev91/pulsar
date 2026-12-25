@@ -3,6 +3,7 @@ package access
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -40,7 +41,10 @@ func (s *Session) Close() {
 func (s *Session) Next() (p.Frame, error) {
 	f, e := s.reader.Next()
 	if e != nil {
-		return p.Frame{}, errors.New("SSH stream ended or rejected. Check connectivity, host pin, agent key and exporter")
+		if errors.Is(e, io.EOF) {
+			return p.Frame{}, fmt.Errorf("SSH stream ended or rejected. Check connectivity, host pin, agent key and exporter: %w", e)
+		}
+		return p.Frame{}, fmt.Errorf("SSH snapshot rejected: %w", e)
 	}
 	if f.Name != s.node {
 		return p.Frame{}, errors.New("unexpected server ID")

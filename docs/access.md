@@ -29,7 +29,7 @@ Number:
 - **Scope.** Each profile represents one machine. Show all its Compose projects within that profile. Project selection is a display filter. Enforce any visibility restrictions on the server before sending data.
 - **Server identity.** The header shows the verified collector node ID and the configured SSH address. The installer defaults to the server hostname unless given `--name`. DNS names remain visible as entered. Nonstandard ports are included. The profile ID is a local alias for selection and CLI shortcuts.
 - **Switching.** Press **S** to select a server. Selecting the current profile or pressing **Esc** keeps the connection open. Selecting another profile closes the old connection and starts a fresh session.
-- **Disconnects.** An ended SSH stream exits the viewer. Run Pulsar again to reconnect. Check the connection, host key and agent if it fails. Automatic reconnect and lock-screen integration are pending.
+- **Disconnects.** In source builds, an interactive viewer with a standard Ed25519 key shows RECONNECTING when the SSH pipe closes. Each new session checks the original host pin and collector ID. After five consecutive empty sessions the viewer exits. Check connectivity, host pin, agent and exporter before restarting. FIDO keys and single-snapshot probes require manual retries. Invalid frames and unexpected collector IDs stop the viewer immediately. Lock-screen integration is pending.
 
 ## Local configuration
 

@@ -1,6 +1,6 @@
 # Test a Pulsar prerelease
 
-Use a disposable Linux VM with systemd, OpenSSH, local users, a standard SSH configuration and an independent provider console. Keep an administrative session open. Start with **host metrics only**. This build has no external alerts, automatic recovery, reconnect loop, screen-lock integration or unattended SSH enrollment. Keep clocks synchronized.
+Use a disposable Linux VM with systemd, OpenSSH, local users, a standard SSH configuration and an independent provider console. Keep an administrative session open. Start with **host metrics only**. The alpha.1 release has no external alerts, automatic recovery, reconnect loop, screen-lock integration or unattended SSH enrollment. See [access](access.md) for current source builds. Keep clocks synchronized.
 
 ## Verify the download
 
