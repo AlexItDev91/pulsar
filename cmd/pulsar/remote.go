@@ -240,6 +240,9 @@ func remote(args []string, d terminal.Dashboard, once bool) error {
 			}
 			return json.NewEncoder(os.Stdout).Encode(f)
 		}
+		if err := v.PrepareKey(ctx); err != nil {
+			return err
+		}
 		view := d
 		for _, server := range list {
 			view.Profiles = append(view.Profiles, serverProfile(server))

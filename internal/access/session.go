@@ -52,17 +52,23 @@ func (s *Session) Next() (p.Frame, error) {
 	return f, nil
 }
 
-// Open creates a private working directory so OpenSSH never resolves
-// credentials or trust files relative to the caller's working directory.
+// PrepareKey can run interactive ssh-add. Call it once before the screen
+// takes over the terminal, never from a reconnect goroutine.
+func (v Profile) PrepareKey(ctx context.Context) error {
+	if e := v.Validate(); e != nil {
+		return e
+	}
+	return v.loadKey(ctx, false)
+}
+
+// Open uses only batch-mode SSH with the prepared agent. A private working
+// directory isolates credentials and trust files from the caller's directory.
 func (v Profile) Open(parent context.Context) (*Session, error) {
 	if e := v.Validate(); e != nil {
 		return nil, e
 	}
 	if !filepath.IsAbs(sshPath()) {
 		return nil, errors.New("system OpenSSH unavailable")
-	}
-	if e := v.loadKey(parent, false); e != nil {
-		return nil, e
 	}
 	dir, e := os.MkdirTemp("", "pulsar-ssh-")
 	if e != nil {
@@ -103,6 +109,9 @@ func (v Profile) Open(parent context.Context) (*Session, error) {
 func (v Profile) Probe(ctx context.Context) (p.Frame, error) {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
+	if e := v.PrepareKey(ctx); e != nil {
+		return p.Frame{}, e
+	}
 	s, e := v.Open(ctx)
 	if e != nil {
 		return p.Frame{}, e
