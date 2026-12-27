@@ -5,15 +5,15 @@
 
 Pulsar monitors Linux servers from the terminal. It runs directly on the host without Docker. A local collector tracks CPU, memory, disk usage, disk I/O and network traffic. A read-only SSH client displays the results on macOS, Windows or Linux. Container metrics are optional.
 
-**Status — public alpha for disposable test machines.** [Download v0.1.0-alpha.1](https://github.com/AlexItDev91/pulsar/releases/tag/v0.1.0-alpha.1) and follow the [verification and SSH setup guide](docs/alpha.md). The collector runs under systemd. The published alpha.1 build has no alerts.
+**Status — public alpha for disposable test machines.** [Download v0.1.0-alpha.2](https://github.com/AlexItDev91/pulsar/releases/tag/v0.1.0-alpha.2) and follow the [verification and SSH setup guide](docs/alpha.md). The collector runs under systemd. Host health alerts are optional.
 
-**Source builds** share a full snapshot every 2.5 seconds while connected. With no viewers the collector waits. Optional [Telegram host health alerts](docs/health.md) run independently every 30 seconds. Pulsar never restarts workloads or checks websites.
+**Alpha.2 builds** share a full snapshot every 2.5 seconds while connected. With no viewers the collector waits. Optional [Telegram host health alerts](docs/health.md) run independently every 30 seconds. Pulsar never restarts workloads or checks websites.
 
 Run `pulsar install-command` on a verified release client. Paste the output into the Linux server console. After installation, run `sudo /opt/pulsar/current/installer authorize` there and `pulsar server add` on the workstation. Use a dedicated viewing key. Docker monitoring requires an explicit opt-in.
 
-The source client also supports [automatic viewing key loading](docs/access.md#automatic-key-loading-in-the-source-client) after login on macOS, Windows and Linux. This feature is newer than alpha.1.
+The alpha.2 client also supports [automatic viewing key loading](docs/access.md#automatic-key-loading-in-the-source-client) after login on macOS, Windows and Linux. This feature is newer than alpha.1.
 
-Source builds also show [top processes and recent CPU peaks](docs/monitoring.md#process-rankings-source-builds-after-alpha1) with a matching Linux collector. Press **P** for the live process list ordered by name and PID, **K** for peak CPU, **Left/Right** to browse samples and **L** to return from history. **S** opens the server list without disconnecting. Press **Esc** to return.
+Alpha.2 also shows [top processes and recent CPU peaks](docs/monitoring.md#process-rankings-source-builds-after-alpha1) with a matching Linux collector. Press **P** for the live process list ordered by name and PID, **K** for peak CPU, **Left/Right** to browse samples and **L** to return from history. **S** opens the server list without disconnecting. Press **Esc** to return.
 
 ## Screenshots
 
@@ -27,7 +27,7 @@ These screenshots use fictional server profiles and synthetic metrics. Some navi
 
 ![Pulsar dashboard showing LIVE CRITICAL with red CPU and disk gauges, an amber RAM gauge and color-coded history](docs/screenshots/critical.png)
 
-**Docker containers** — with Docker monitoring enabled, source builds show all containers by default. Press **G** to group them by project or **A** to return to all containers. Each row shows the container state, CPU usage, memory and the last 30 CPU samples. Here, one scheduler is stopped while the host remains healthy.
+**Docker containers** — with Docker monitoring enabled, alpha.2 shows all containers by default. Press **G** to group them by project or **A** to return to all containers. Each row shows the container state, CPU usage, memory and the last 30 CPU samples. Here, one scheduler is stopped while the host remains healthy.
 
 ![Pulsar dashboard with seven running Docker containers and one stopped scheduler, CPU trends and memory usage](docs/screenshots/docker.png)
 

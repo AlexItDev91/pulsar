@@ -1,6 +1,6 @@
 # First stable release readiness
 
-**Status: unreleased.** This is the preparation record for 1.0.0. The current public download remains [v0.1.0-alpha.1](alpha.md). Local QA packages use an unrelated development identifier. Their download URLs do not point to a published build.
+**Status: unreleased.** This is the preparation record for 1.0.0. The current public download remains [v0.1.0-alpha.2](alpha.md). Local QA packages use an unrelated development identifier. Their download URLs do not point to a published build.
 
 ## Compatibility contract to review before 1.0.0
 
@@ -40,7 +40,7 @@ The pre-audit baseline was f5396ab. Testing used Go 1.27.5, macOS ARM64 and an i
 2. Run native Windows checks with a regular account. Validate profile ACLs, SSH agent behavior across login, profile switching, resize, screen restoration and interruption. Repeat on the remaining target platforms and desktop key stores. Include agent expiry, sleep and changed host pins.
 3. Repeat installation and rollback on a clean AMD64 VM. Verify identical behavior with and without sudo, a failed download, a mismatched digest and low free space. Retest against the exact revision selected for publication.
 4. Record three paired workload trials and a 24-hour soak with zero, one and several viewers. Track CPU time, resident memory, disk writes, application latency, skipped frames and the effect of slow readers. See [resource budgets](monitoring.md).
-5. Review the [unreleased changelog](../CHANGELOG.md). Only after explicit release approval, select the final commit, build and sign the distribution, verify the signatures and files independently and publish. Verify the public download from a clean client before recommending it for installation.
+5. Review the [changelog](../CHANGELOG.md). Only after explicit release approval, select the final commit, build and sign the distribution, verify the signatures and files independently and publish. Verify the public download from a clean client before recommending it for installation.
 
 ## Linux test environment
 
