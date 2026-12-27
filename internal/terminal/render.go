@@ -380,9 +380,9 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 			d.hostHelp(c, paused)
 			return
 		}
-		if h-y >= 7 {
-			y += c.rankings(2, y, h-y-5, d)
-		}
+		// Keep room for the Docker table even on a short terminal.
+		const tableChrome, minRows = 4, 4
+		y += c.rankings(2, y, h-y-tableChrome-minRows, d)
 	}
 	c.ruleWidth(y, side)
 	y++
@@ -390,14 +390,19 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		d.drawHostHistory(c, y, paused)
 		return
 	}
-	header := "PROJECT"
-	key := "p:"
-	if d.all || d.project != "" {
-		header = "CONTAINER " + d.project
-		key = "c:"
+	header := "DOCKER CONTAINERS"
+	key := "c:"
+	if d.grouped && d.project == "" {
+		header = "DOCKER PROJECTS"
+		key = "p:"
+		if d.issues {
+			c.put(4, y-1, amber, "Projects with stopped containers")
+		}
+	} else if d.issues {
+		header = "STOPPED CONTAINERS"
 	}
-	if d.issues {
-		header = "STOPPED " + header
+	if d.project != "" {
+		c.put(4, y-1, cyan, fitLabel("Project: "+d.project, side-6, c.ascii))
 	}
 	c.put(4, y, muted, fmt.Sprintf("%-21.21s STATE     CPU       MEMORY", header))
 	if side >= 88 {
@@ -408,7 +413,10 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 	y++
 	rows := d.rows()
 	if len(rows) == 0 {
-		msg := "No matching containers"
+		msg := "No Docker containers"
+		if d.issues {
+			msg = "No stopped containers"
+		}
 		if d.frame.Docker == p.Unknown {
 			msg = "Docker unavailable or inventory too large"
 		}
@@ -436,7 +444,17 @@ func (d *Dashboard) Draw(s tcell.Screen, now time.Time) {
 		}
 		y++
 	}
-	const navigation = "ENTER Open  B Back  A All  I Issues"
+	navigation := "ENTER Open"
+	if d.grouped || d.issues {
+		navigation += "  B Back  A All"
+	} else {
+		navigation += "  G Projects"
+	}
+	if d.issues {
+		navigation += "  I Clear filter"
+	} else {
+		navigation += "  I Stopped"
+	}
 	actions := "H Host  P Processes  SPACE Pause  Q Quit"
 	if d.Demo || d.Profile.ID != "" {
 		actions += "  S Servers"

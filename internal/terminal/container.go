@@ -12,7 +12,7 @@ func (d *Dashboard) drawContainer(c canvas, y int) {
 		if item.ID != d.detail {
 			continue
 		}
-		name := workloadLabel(item.Project+" - "+item.Name, item.Environment)
+		name := workloadLabel("DOCKER CONTAINER  "+item.Name+" / "+item.Project, item.Environment)
 		c.put(2, y, cyan, fitLabel(name, c.w-18, c.ascii)+fmt.Sprintf("  %.12s", item.ID))
 		d.drawContainerMetrics(c, y+1, item)
 		return

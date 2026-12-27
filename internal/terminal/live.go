@@ -91,10 +91,18 @@ func (l *liveList) draw(c canvas, y int, s p.ProcessSample) {
 	}
 	count := min(len(rows), c.h-y-4)
 	l.offset = max(0, min(l.offset, len(rows)-count))
-	c.put(1, y, white, fmt.Sprintf("%s UTC  Host CPU %s  %d-%d/%d", s.At.UTC().Format("15:04:05"), number(s.HostCPU, 1, "%"), l.offset+1, l.offset+count, len(rows)))
+	title := "PROCESSES  " + s.At.UTC().Format("15:04:05 UTC")
+	page := fmt.Sprintf("%d-%d/%d", l.offset+1, l.offset+count, len(rows))
+	end := c.w - 1
 	if s.Partial {
-		c.put(c.w-9, y, amber, "PARTIAL")
+		end -= 8
+		c.put(end, y, amber, "PARTIAL")
 	}
+	cpuLabel := "  Host CPU " + number(s.HostCPU, 1, "%")
+	if len(title)+len(cpuLabel)+len(page)+3 <= end {
+		title += cpuLabel
+	}
+	c.put(1, y, white, title+"  "+page)
 	width := min(32, (c.w-42)/2)
 	x := 1 + width + 1
 	c.put(1, y+1, l.order.headerColor(orderName), "Process")

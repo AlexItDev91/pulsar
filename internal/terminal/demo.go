@@ -21,7 +21,7 @@ func DemoFrame(server int, seq uint64) p.Frame {
 		}
 		for k, name := range []string{"api", "db", "gateway", "worker"} {
 			i := j*4 + k
-			item := p.Item{ID: project + "-" + name, Project: project, Name: name, Running: i != 3}
+			item := p.Item{ID: project + "-" + name, Project: project, Name: project + "-" + name, Running: i != 3}
 			if item.Running {
 				item.Metrics = p.Metrics{CPU: p.Value(float64(2+i%8) * wave(i)), Memory: p.Value(float64(100+20*i) * mib * wave(i+1)), Capacity: p.Value(gib), Read: p.Value(mib * wave(i+2)), Write: p.Value(.3 * mib * wave(i+3)), RX: p.Value(80000 * wave(i)), TX: p.Value(20000 * wave(i+1))}
 			}

@@ -13,6 +13,8 @@ Changes since [v0.1.0-alpha.1](https://github.com/AlexItDev91/pulsar/releases/ta
 
 ### Changed
 
+- Docker monitoring opens on individual containers. Press **Enter** for details, **G** to group by project and **I** to show stopped containers. Returning from processes or host details keeps the active filter visible.
+
 - Full collection starts on demand and targets a 2.5-second interval shared across viewers. The last disconnect stops full sampling. Idle time has no new history.
 - The header identifies the node and SSH address. Deployment environment labels belong to individual workloads. CPU and memory percentage graphs use a fixed scale.
 - The server menu keeps the active connection open while choosing a profile. Returning to the same server preserves the session.

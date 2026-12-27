@@ -17,7 +17,7 @@ func TestProjectSumOverflow(t *testing.T) {
 	if err := f.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	var d Dashboard
+	d := Dashboard{grouped: true}
 	d.Accept(f)
 	got := d.rows()[0].metrics
 	if got.CPU.State != p.Unknown || got.Memory != p.Value(40) {
@@ -111,7 +111,7 @@ func TestContainerAndProjectCoreScale(t *testing.T) {
 	f.Items[0].Metrics.CPU = p.Value(180)
 	d.Accept(f)
 	for _, all := range []bool{false, true} {
-		d.all = all
+		d.grouped = !all
 		d.Draw(s, f.At)
 		for pos, want := range map[[2]int]rune{{56, 7}: '▂', {56, 8}: '▄', {56, 14}: '▄', {57, 14}: '↑'} {
 			if got, _, _ := s.Get(pos[0], pos[1]); got != string(want) {

@@ -52,7 +52,7 @@ type Dashboard struct {
 	paused                    *Dashboard
 	history                   map[string]series
 	selected, project, detail string
-	menu, all, issues         bool
+	menu, grouped, issues     bool
 	gaps                      uint64
 }
 
@@ -77,7 +77,7 @@ func (d *Dashboard) rows() []row {
 		if d.project != "" && d.project != project {
 			continue
 		}
-		if d.project != "" || d.all {
+		if !d.grouped || d.project != "" {
 			if !d.issues || !v.Running {
 				rows = append(rows, row{v.ID, workloadLabel(v.Name, v.Environment), v.Running, v.Metrics})
 			}
@@ -200,7 +200,7 @@ func (d *Dashboard) Accept(f p.Frame) {
 	}
 	save("CPU", f.Host.CPU, percentScale)
 	saveResources("", f.Host)
-	overview := Dashboard{frame: f}
+	overview := Dashboard{frame: f, grouped: true}
 	for _, r := range overview.rows() {
 		save("p:"+r.id, r.metrics.CPU, percentScale)
 	}
@@ -267,23 +267,31 @@ func (d *Dashboard) Key(ev *tcell.EventKey) bool {
 	case "i":
 		d.issues = !d.issues
 		d.move(0)
-	case "a":
+	case "a", "g":
 		d.detail = ""
 		d.project = ""
-		d.all = !d.all
+		d.grouped = ch == "g"
+		if !d.grouped {
+			d.issues = false
+		}
 		d.move(0)
 	case "b":
 		if d.detail != "" {
 			d.detail = ""
-		} else {
+		} else if d.project != "" {
 			d.selected = d.project
 			d.project = ""
-			d.all = false
+			d.move(0)
+		} else if d.issues {
+			d.issues = false
+			d.move(0)
+		} else if d.grouped {
+			d.grouped = false
 			d.move(0)
 		}
 	}
 	if ev.Key() == tcell.KeyEnter && d.selected != "" && d.detail == "" {
-		if d.all || d.project != "" {
+		if !d.grouped || d.project != "" {
 			d.detail = d.selected
 		} else {
 			d.project = d.selected

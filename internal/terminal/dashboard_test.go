@@ -32,6 +32,7 @@ func TestDashboard(t *testing.T) {
 		return out.String()
 	}
 	expect := func(w, h int, v string) {
+		t.Helper()
 		if !strings.Contains(show(w, h), v) {
 			t.Error("missing", v)
 		}
@@ -48,6 +49,7 @@ func TestDashboard(t *testing.T) {
 		}
 	}
 	expect(60, 16, "DOCKER CONTAINERS")
+	expect(60, 16, "atlas-gateway")
 	if len(d.rows()) != len(d.frame.Items) {
 		t.Error("expected one row per container")
 	}
@@ -169,7 +171,7 @@ func TestStandaloneHostScreen(t *testing.T) {
 	for _, c := range cells {
 		out.WriteString(string(c.Runes))
 	}
-	for _, word := range []string{"Docker", "PROJECT", "CONTAINER", "I Issues"} {
+	for _, word := range []string{"Docker", "PROJECT", "CONTAINER", "I Stopped"} {
 		if strings.Contains(out.String(), word) {
 			t.Errorf("irrelevant %q in host view", word)
 		}

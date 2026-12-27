@@ -17,7 +17,7 @@ Source builds also show [top processes and recent CPU peaks](docs/monitoring.md#
 
 ## Screenshots
 
-These screenshots show the current source build with fictional server profiles and synthetic metrics.
+These screenshots use fictional server profiles and synthetic metrics. Some navigation labels have changed since capture.
 
 **Server overview** — track CPU, memory, disk I/O and network traffic alongside the ten busiest processes by CPU and the ten largest by resident memory. The brief CPU spike appears in red while the [live host status](docs/monitoring.md#live-host-status) stays green.
 
@@ -27,7 +27,7 @@ These screenshots show the current source build with fictional server profiles a
 
 ![Pulsar dashboard showing LIVE CRITICAL with red CPU and disk gauges, an amber RAM gauge and color-coded history](docs/screenshots/critical.png)
 
-**Docker containers** — with Docker monitoring enabled, press **A** to see all containers across Compose projects. Each row shows the container state, CPU usage, memory and the last 30 CPU samples. Here, one scheduler is stopped while the host remains healthy.
+**Docker containers** — with Docker monitoring enabled, source builds show all containers by default. Press **G** to group them by project or **A** to return to all containers. Each row shows the container state, CPU usage, memory and the last 30 CPU samples. Here, one scheduler is stopped while the host remains healthy.
 
 ![Pulsar dashboard with seven running Docker containers and one stopped scheduler, CPU trends and memory usage](docs/screenshots/docker.png)
 
@@ -51,7 +51,7 @@ With Go 1.26 or later, run the terminal demo from the repository root. It opens 
 go run ./cmd/pulsar --demo
 ```
 
-Use the arrow keys and Enter to inspect a project and a container. Press **b** to go back, **h** for the host, **a** for all containers, **i** to filter for stopped containers, **s** to select a demo server, **Space** to pause the display, and **q** to quit. Use `--ascii` for plain glyphs and set `NO_COLOR` to disable color.
+Use the arrow keys and Enter to inspect a container. Press **g** to browse by project. Press **b** to go back, **h** for the host, **a** for all containers, **i** to toggle the stopped container filter, **s** to select a demo server, **Space** to pause the display, and **q** to quit. Use `--ascii` for plain glyphs and set `NO_COLOR` to disable color.
 
 ### Linux host
 

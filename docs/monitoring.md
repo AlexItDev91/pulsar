@@ -14,9 +14,9 @@ Proposed layout for a Unicode terminal. All readings are fictional.
  RAM   ━━━━━━━┄┄┄┄┄  58%       ▃▃▃▄▄▄▄▄▄▅▅▅▄▄▄
  DISK  ━━━┄┄┄┄┄┄┄┄┄  25%       120 GiB free
 
- PROJECT            STATE        CPU       RSS
- › example-prod     ▲ LAG         9%       820 MiB
-   example-lab      ● OK          1%       190 MiB
+ DOCKER CONTAINERS    STATE        CPU       MEMORY
+ › example-prod-api   UP            9%       820 MiB
+   example-lab-db     UP            1%       190 MiB
 
  ↑↓ select   Enter open   h host   s servers   q quit
 ```
@@ -55,7 +55,7 @@ The socket keeps up to 300 samples from the last five minutes in RAM across view
 
 ## Host and Docker container views
 
-Show the host summary above the project list on startup. Press `h` for host details. Use the arrow keys to select a row and Enter to open a project, then a container instance. Press `b` to go back, Space to pause the display while collection continues, and `q` to quit.
+With Docker monitoring enabled, the dashboard opens on **Docker Containers**. Select a container with the arrow keys and press Enter for details. Press `g` to browse projects or `a` to show all containers. Press `i` to show only stopped containers or projects containing them. Press `p` for processes or `h` for host details. Press `b` to return to the same list with its filter intact. On the main list, `b` clears the filter. Space pauses the display and `q` quits.
 
 The container detail screen retains up to 30 samples per container ID on the client, including samples received before opening the view. Narrow terminals show the latest samples that fit. CPU uses one logical core as 100%. The bar stops at one core while the number and graph distinguish higher usage. RAM uses the limit reported at each sample. When the limit is missing or zero, the usage value remains visible without a percentage. Memory colors follow the host RAM thresholds but do not change host status.
 
@@ -63,7 +63,7 @@ Each host and container has four independent transfer scales. Reads and writes s
 
 A transfer bar and its graph share the same scale. In wide terminals, container details show the current rate followed by the ceiling. For example, after a read peak of 40 MiB/s, 20 MiB/s fills half the bar. These relative scales do not measure hardware saturation. Missing samples leave gaps. No extra Docker requests or calibration tests are needed.
 
-A server can host multiple deployment environments. Add the optional Docker label `pulsar.environment=staging` to each service in a deployment. Source builds group containers by Compose project and environment and show the label beside the project and container names. Unlabeled containers stay in their own project group without an environment suffix. Labels must use 1–128 ASCII letters, digits, dots, underscores or hyphens. Invalid labels are ignored. Pulsar does not read application configuration files to infer the environment.
+A server can host multiple deployment environments. Add the optional Docker label `pulsar.environment=staging` to each service in a deployment. The projects view groups containers by Compose project and environment and shows the label beside the project and container names. Unlabeled containers stay in their own project group without an environment suffix. Labels must use 1–128 ASCII letters, digits, dots, underscores or hyphens. Invalid labels are ignored. Pulsar does not read application configuration files to infer the environment.
 
 Provide an all-containers view that includes standalone containers, stopped instances, and containers that are restarting. Show the project, service, and instance ID. Keep the same instance selected when rows reorder.
 
