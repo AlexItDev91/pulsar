@@ -131,3 +131,24 @@ func TestContainerMemoryColorsAndPause(t *testing.T) {
 		t.Fatal("container changed host status")
 	}
 }
+
+func TestNarrowContainerHeadingKeepsNameAndID(t *testing.T) {
+	s := healthScreen(t)
+	s.SetSize(60, 16)
+	f := DemoFrame(0, 1)
+	f.Items = f.Items[:1]
+	item := &f.Items[0]
+	item.ID = "0123456789abcdef"
+	item.Name = "api"
+	item.Project = "example-project"
+	item.Environment = "production"
+	var d Dashboard
+	d.Accept(f)
+	d.detail = item.ID
+	d.Draw(s, f.At)
+
+	line := strings.TrimSpace(screenLine(s, 3))
+	if !strings.HasPrefix(line, "DOCKER CONTAINER  api ") || !strings.HasSuffix(line, "0123456789ab") {
+		t.Fatalf("container identity lost in narrow heading: %q", line)
+	}
+}
