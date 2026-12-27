@@ -12,8 +12,16 @@ func (d *Dashboard) drawContainer(c canvas, y int) {
 		if item.ID != d.detail {
 			continue
 		}
-		name := workloadLabel("DOCKER CONTAINER  "+item.Name+" / "+item.Project, item.Environment)
-		c.put(2, y, cyan, fitLabel(name, c.w-18, c.ascii)+fmt.Sprintf("  %.12s", item.ID))
+		const prefix = "DOCKER CONTAINER  "
+		const separator = " / "
+		id := fmt.Sprintf("  %.12s", item.ID)
+		width := c.w - 4 - len(prefix) - len(id)
+		name := fitLabel(item.Name, width, c.ascii)
+		if remaining := width - len(item.Name) - len(separator); remaining > 0 {
+			project := workloadLabel(item.Project, item.Environment)
+			name += separator + fitLabel(project, remaining, c.ascii)
+		}
+		c.put(2, y, cyan, prefix+name+id)
 		d.drawContainerMetrics(c, y+1, item)
 		return
 	}
