@@ -41,13 +41,18 @@ func TestDashboard(t *testing.T) {
 	expect(80, 24, "PULSAR")
 	for _, width := range []int{60, 80, 100} {
 		screen := show(width, 24)
-		for _, action := range []string{"ENTER Open", "B Back", "A All", "I Issues", "H Host", "P Processes", "SPACE Pause", "Q Quit", "S Servers"} {
+		for _, action := range []string{"ENTER Open", "G Projects", "I Stopped", "H Host", "P Processes", "SPACE Pause", "Q Quit", "S Servers"} {
 			if !strings.Contains(screen, action) {
 				t.Errorf("missing %q at width %d", action, width)
 			}
 		}
 	}
+	expect(60, 16, "DOCKER CONTAINERS")
+	if len(d.rows()) != len(d.frame.Items) {
+		t.Error("expected one row per container")
+	}
 	typeKey('P')
+	expect(60, 16, "PROCESSES")
 	for _, width := range []int{60, 80, 120} {
 		for _, label := range []string{"PPID", "Parent", "Process CPU", "RAM", "idle-task", "K Peak"} {
 			expect(width, 16, label)
@@ -87,8 +92,24 @@ func TestDashboard(t *testing.T) {
 	typeKey('l')
 	expect(80, 24, "idle-task")
 	typeKey('b')
+	expect(80, 24, "DOCKER CONTAINERS")
+	typeKey('i')
+	expect(60, 16, "STOPPED CONTAINERS")
+	expect(60, 16, "atlas-worker")
+	typeKey('h')
+	expect(60, 16, "HOST")
+	typeKey('b')
+	expect(60, 16, "STOPPED CONTAINERS")
+	typeKey('b')
+	expect(60, 16, "DOCKER CONTAINERS")
 	press(tcell.KeyEnter, 0)
-	expect(80, 24, "worker")
+	expect(80, 24, "DOCKER CONTAINER")
+	expect(80, 24, "NET RX")
+	typeKey('b')
+	typeKey('g')
+	expect(80, 24, "DOCKER PROJECTS")
+	press(tcell.KeyEnter, 0)
+	expect(80, 24, "atlas-worker")
 	press(tcell.KeyEnter, 0)
 	expect(100, 30, "NET RX")
 	typeKey('b')
@@ -167,6 +188,7 @@ func TestWorkloadEnvironments(t *testing.T) {
 	}
 	var d Dashboard
 	d.Accept(f)
+	d.Key(tcell.NewEventKey(tcell.KeyRune, 'g', 0))
 	rows := d.rows()
 	if len(rows) != 3 || rows[0].name != "store" || rows[1].name != "store / production" || rows[1].metrics.CPU.N != 4 || rows[2].name != "store / staging" {
 		t.Fatal(rows)
